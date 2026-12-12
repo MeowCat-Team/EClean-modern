@@ -29,10 +29,10 @@ object ECleanMod {
     fun registerCommands(dispatcher: CommandDispatcher<CommandSourceStack>) {
         val root = dispatcher.register(Commands.literal("eclean")
             .executes { active?.commands?.execute(it.source, "") ?: 0 }
-            .then(Commands.argument("arguments", StringArgumentType.greedyString())
-                .suggests { context, builder ->
-                    active?.commands?.suggest(context.source, builder) ?: builder.buildFuture()
-                }
+            .then(Commands.argument("arguments", greedyStringArgument())
+                .suggests(commandSuggestion { source, builder ->
+                    active?.commands?.suggest(source, builder) ?: builder.buildFuture()
+                })
                 .executes { active?.commands?.execute(it.source, StringArgumentType.getString(it, "arguments")) ?: 0 }))
         dispatcher.register(Commands.literal("ecl").redirect(root)
             .executes { active?.commands?.execute(it.source, "") ?: 0 })

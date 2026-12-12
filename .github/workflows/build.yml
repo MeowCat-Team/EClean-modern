@@ -117,7 +117,11 @@ jobs:
       fail-fast: false
       matrix:
         loader: [fabric, neoforge]
-        minecraft: ["26.1.2", "26.2", "26.3"]
+        minecraft: ["26.1.2", "26.2", "26.3", "26.4"]
+        exclude:
+          # NeoForge 26.4 artifacts are added in a follow-up change.
+          - loader: neoforge
+            minecraft: "26.4"
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

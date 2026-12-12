@@ -12,7 +12,7 @@
 
 Windows 使用 `gradlew.bat build`。
 
-两种模组加载器共用源码也支持 26.2 和 26.3，使用 `./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.2` 构建。各加载器、游戏版本分别保存产物与依赖锁，26.3 使用 `-PminecraftVersion=26.3`。Build CI 验证六种组合。安装与运行说明见 [Fabric 文档](Fabric-zh.md) 和 [NeoForge 文档](NeoForge-zh.md)。
+两种模组加载器共用源码也支持 26.2 和 26.3，Fabric 另支持 26.4，使用 `./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.2` 构建。各加载器、游戏版本分别保存产物与依赖锁，26.3 使用 `-PminecraftVersion=26.3`，Fabric 26.4 使用 `-PminecraftVersion=26.4`。Build CI 验证七种组合。安装与运行说明见 [Fabric 文档](Fabric-zh.md) 和 [NeoForge 文档](NeoForge-zh.md)。
 
 Paper 编译 API 的固定版本不代表运行兼容范围。已测试的具体构建与校验值记录在 [`paper/compatibility.json`](../paper/compatibility.json)，1.21.5–26.3 的范围及 Java 25 要求见 [Paper 文档](Paper-zh.md)。Build CI 除单元测试外，还会在清单中的每个 Paper 版本上验证最终插件 JAR。
 
@@ -24,6 +24,7 @@ Architectury 根据目标加载器转换 `mod-common`。最终模组包含领域
 ./gradlew build --write-locks --write-verification-metadata sha256
 ./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.2 --write-locks --write-verification-metadata sha256
 ./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.3 --write-locks --write-verification-metadata sha256
+./gradlew :mod-common:check :fabric:build -PminecraftVersion=26.4 --write-locks --write-verification-metadata sha256
 ```
 
 ## 发布版本

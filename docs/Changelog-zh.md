@@ -9,6 +9,12 @@
 
 ## 0.3.8
 
+### 新增
+
+- **Fabric Minecraft 26.4**：新增 Fabric 服务端产物，使用 Fabric API `0.169.3+26.4`，并将 Fabric Loader 提升到该 API 要求的 `0.20.1`，保留 26.1.2、26.2 与 26.3 产物。
+- **原生菜单槽位**：Minecraft 26.4 的菜单槽位构造需要新增的 `Slot.Section` 参数。共用同一套菜单实现，按游戏版本选择槽位工厂，展示槽位仍不可交互，玩家背包槽位保持 `INVENTORY` 与 `HOTBAR` 分区。
+- **可序列化命令注册**：Minecraft 26.4 在构建命令树时拒绝裸 Brigadier 参数类型与补全提供者。改用可序列化的 greedy 字符串参数与服务端补全。
+
 ### 修复
 
 - **Moonrise 兼容性**：通过当前原生空间索引查询实体，避免读取被 Moonrise 替换的原版 `entityManager`。保留区块归属、未加载区块检查，以及建筑高度之外的实体统计与清理。
@@ -16,7 +22,8 @@
 ### 变更
 
 - **运行依赖**：Fabric 与 NeoForge 改用各自原生的生命周期、命令、tick 和玩家事件。所有受支持游戏版本的 EClean 均无需 Architectury API，保留 Architectury 多模块构建；Fabric 仍需 Fabric API。
-- **兼容性验证**：新增两种加载器的 26.2 + Moonrise `1.1.2+151ce65` 真实服务端测试并固定 SHA-256，保留原有六组模组与十一组 Paper 服务端回归，同步安装说明与 Modrinth 发布依赖。
+- **兼容性验证**：新增两种加载器的 26.2 + Moonrise `1.1.2+151ce65` 真实服务端测试并固定 SHA-256，保留原有七组模组与十一组 Paper 服务端回归，同步安装说明与 Modrinth 发布依赖。
+- **构建工具**：Architectury Loom `1.17.495` 可解析 Minecraft 26.4 新引入的 Mojang 后缀依赖版本（`lwjgl-*:3.4.3-mojang`），更早的 Loom 版本会在 Minecraft 初始化阶段失败。
 
 ## 0.3.7
 

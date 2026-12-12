@@ -14,7 +14,7 @@ afterEvaluate {
     def moduleName = 'minecraft-server-deobf'
     if (project.name == 'neoforge') {
         def versions = extensions.getByType(org.gradle.api.artifacts.VersionCatalogsExtension).named('libs')
-        def gameKey = ['26.1.2': 'mc2612', '26.2': 'mc262', '26.3': 'mc263'][gameVersion]
+        def gameKey = ['26.1.2': 'mc2612', '26.2': 'mc262', '26.3': 'mc263', '26.4': 'mc264'][gameVersion]
         def neoVersion = versions.findVersion("neoforge-${gameKey}").get().requiredVersion
         moduleName = "neoforge-${neoVersion}-minecraft-merged-deobf"
     }

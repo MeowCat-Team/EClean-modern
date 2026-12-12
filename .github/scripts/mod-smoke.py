@@ -153,7 +153,7 @@ def verify_production(root: Path, run_dir: Path, gradle_home: Path, loader: str,
         mod_paths = {path.name: path for path in (run_dir / "mods").glob("*.jar")}
     if artifact.name not in mod_paths or digest(mod_paths[artifact.name]) != actual_artifact_sha256:
         raise RuntimeError("Production mods directory does not contain the exact packaged EClean artifact")
-    game_key = {"26.1.2": "mc2612", "26.2": "mc262", "26.3": "mc263"}[minecraft]
+    game_key = {"26.1.2": "mc2612", "26.2": "mc262", "26.3": "mc263", "26.4": "mc264"}[minecraft]
     dependencies = []
     if loader == "fabric":
         dependencies.append(("net.fabricmc.fabric-api", "fabric-api", versions[f"fabric-api-{game_key}"]))
@@ -236,7 +236,7 @@ def main() -> None:
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("loader", choices=tuple(LABELS))
-    parser.add_argument("minecraft", choices=("26.1.2", "26.2", "26.3"))
+    parser.add_argument("minecraft", choices=("26.1.2", "26.2", "26.3", "26.4"))
     parser.add_argument("--gradle", type=Path)
     parser.add_argument("--gradle-user-home", type=Path)
     parser.add_argument("--offline", action="store_true")

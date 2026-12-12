@@ -12,7 +12,7 @@ The repository includes Gradle dependency locks and SHA-256 verification metadat
 
 On Windows, use `gradlew.bat build`.
 
-Both mod loaders also support 26.2 and 26.3 from the same source. Select the target with `./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.2`. Outputs and dependency locks are separate for each loader and game version; use `-PminecraftVersion=26.3` for 26.3. Build CI verifies all six combinations. See the [Fabric guide](Fabric.md) and [NeoForge guide](NeoForge.md) for installation and runtime behavior.
+Both mod loaders also support 26.2 and 26.3 from the same source, and Fabric additionally supports 26.4. Select the target with `./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.2`. Outputs and dependency locks are separate for each loader and game version; use `-PminecraftVersion=26.3` for 26.3 and `-PminecraftVersion=26.4` for Fabric on 26.4. Build CI verifies all seven combinations. See the [Fabric guide](Fabric.md) and [NeoForge guide](NeoForge.md) for installation and runtime behavior.
 
 The pinned Paper compile API does not determine runtime compatibility. The exact tested builds and checksums are recorded in [`paper/compatibility.json`](../paper/compatibility.json); see the [Paper guide](Paper.md) for the 1.21.5–26.3 range and Java 25 requirement. Build CI runs the packaged plugin on every listed Paper version in addition to its unit tests.
 
@@ -24,6 +24,7 @@ To update dependencies, first edit the version catalog, then explicitly generate
 ./gradlew build --write-locks --write-verification-metadata sha256
 ./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.2 --write-locks --write-verification-metadata sha256
 ./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.3 --write-locks --write-verification-metadata sha256
+./gradlew :mod-common:check :fabric:build -PminecraftVersion=26.4 --write-locks --write-verification-metadata sha256
 ```
 
 ## Releases

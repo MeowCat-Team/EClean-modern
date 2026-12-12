@@ -14,6 +14,7 @@ val fabricApiVersion = when (minecraftVersion) {
     "26.1.2" -> libs.versions.fabric.api.mc2612.get()
     "26.2" -> libs.versions.fabric.api.mc262.get()
     "26.3" -> libs.versions.fabric.api.mc263.get()
+    "26.4" -> libs.versions.fabric.api.mc264.get()
     else -> error("Unsupported Minecraft version: $minecraftVersion")
 }
 

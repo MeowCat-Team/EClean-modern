@@ -14,6 +14,8 @@ val neoforgeVersion = when (minecraftVersion) {
     "26.1.2" -> libs.versions.neoforge.mc2612.get()
     "26.2" -> libs.versions.neoforge.mc262.get()
     "26.3" -> libs.versions.neoforge.mc263.get()
+    // Pinned so the shared build configures for 26.4. A NeoForge 26.4 artifact is not published yet.
+    "26.4" -> libs.versions.neoforge.mc264.get()
     else -> error("Unsupported Minecraft version: $minecraftVersion")
 }
 
@@ -116,7 +118,8 @@ tasks {
             "neoforgeVersionRange" to "[$neoforgeVersion,${when (minecraftVersion) {
                 "26.1.2" -> "26.1.3"
                 "26.2" -> "26.3"
-                else -> "26.4"
+                "26.3" -> "26.4"
+                else -> "26.5"
             }})",
         )
         inputs.properties(properties)

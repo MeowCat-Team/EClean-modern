@@ -88,6 +88,9 @@ jobs:
       - name: Build and test Fabric and NeoForge 26.3
         run: ./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.3
 
+      - name: Build and test Fabric 26.4
+        run: ./gradlew :mod-common:check :fabric:build -PminecraftVersion=26.4
+
       - name: Test packaged Paper plugin on every supported version
         timeout-minutes: 30
         run: |
@@ -145,6 +148,10 @@ jobs:
       - name: Test packaged NeoForge 26.3 server
         timeout-minutes: 10
         run: python3 .github/scripts/mod-smoke.py neoforge 26.3
+
+      - name: Test packaged Fabric 26.4 server
+        timeout-minutes: 10
+        run: python3 .github/scripts/mod-smoke.py fabric 26.4
 
       - name: Test production fixture integrity guards
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
@@ -208,6 +215,7 @@ jobs:
             fabric/build/26.1.2/libs/EClean-Modern-*-fabric-mc26.1.2.jar
             fabric/build/26.2/libs/EClean-Modern-*-fabric-mc26.2.jar
             fabric/build/26.3/libs/EClean-Modern-*-fabric-mc26.3.jar
+            fabric/build/26.4/libs/EClean-Modern-*-fabric-mc26.4.jar
             neoforge/build/26.1.2/libs/EClean-Modern-*-neoforge-mc26.1.2.jar
             neoforge/build/26.2/libs/EClean-Modern-*-neoforge-mc26.2.jar
             neoforge/build/26.3/libs/EClean-Modern-*-neoforge-mc26.3.jar
@@ -270,6 +278,12 @@ jobs:
           - loader: fabric
             label: Fabric
             minecraft: '26.3'
+            version-type: release
+            dependencies: |
+              fabric-api(required)
+          - loader: fabric
+            label: Fabric
+            minecraft: '26.4'
             version-type: release
             dependencies: |
               fabric-api(required)

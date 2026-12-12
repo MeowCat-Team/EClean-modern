@@ -20,7 +20,7 @@ from urllib.request import Request, urlopen
 
 PROJECT_ID = "VW7EmMIj"
 API = "https://api.modrinth.com/v2"
-MOD_GAMES = {"26.1.2", "26.2", "26.3"}
+MOD_GAMES = {"26.1.2", "26.2", "26.3", "26.4"}
 USER_AGENT = "EClean-Modern/version-names (https://github.com/MeowCat-Team/EClean-modern)"
 GUARDED_FIELDS = (
     "id", "project_id", "files", "dependencies", "loaders", "game_versions", "changelog",

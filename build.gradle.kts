@@ -8,8 +8,8 @@ plugins {
 }
 
 val minecraftVersion = providers.gradleProperty("minecraftVersion").getOrElse("26.1.2")
-require(minecraftVersion in setOf("26.1.2", "26.2", "26.3")) {
-    "EClean mods support Minecraft 26.1.2, 26.2 and 26.3; received '$minecraftVersion'."
+require(minecraftVersion in setOf("26.1.2", "26.2", "26.3", "26.4")) {
+    "EClean mods support Minecraft 26.1.2, 26.2, 26.3 and 26.4; received '$minecraftVersion'."
 }
 architectury {
     minecraft = minecraftVersion

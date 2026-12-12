@@ -13,6 +13,16 @@ architectury {
     common("fabric", "neoforge")
 }
 
+// Minecraft 26.4 changed two native APIs EClean uses: Slot gained a required Slot.Section
+// argument, and command registration rejects bare Brigadier argument types and suggestion
+// providers in favour of SerializableArgument and CustomSuggestion. Keep one shared
+// implementation and add only the small version-specific bridges under src/mc264 or
+// src/mclegacy.
+val nativeVariant = if (minecraftVersion == "26.4") "mc264" else "mclegacy"
+kotlin.sourceSets.named("main") {
+    kotlin.srcDir(layout.projectDirectory.dir("src/$nativeVariant/kotlin"))
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:$minecraftVersion")
     api(project(":common"))

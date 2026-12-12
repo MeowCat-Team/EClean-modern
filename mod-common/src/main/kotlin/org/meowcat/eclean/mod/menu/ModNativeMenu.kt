@@ -35,16 +35,13 @@ internal class ModNativeMenu(
 
     init {
         for (row in 0 until screen.rows) for (column in 0 until 9) {
-            addSlot(object : Slot(display, row * 9 + column, 8 + column * 18, 18 + row * 18) {
-                override fun mayPlace(stack: ItemStack): Boolean = false
-                override fun mayPickup(player: Player): Boolean = false
-            })
+            addSlot(newDisplaySlot(display, row * 9 + column, 8 + column * 18, 18 + row * 18))
         }
         val top = screen.rows * 18 + 31
         for (row in 0 until 3) for (column in 0 until 9) {
-            addSlot(Slot(inventory, column + (row + 1) * 9, 8 + column * 18, top + row * 18))
+            addSlot(newInventorySlot(inventory, column + (row + 1) * 9, 8 + column * 18, top + row * 18))
         }
-        for (column in 0 until 9) addSlot(Slot(inventory, column, 8 + column * 18, top + 58))
+        for (column in 0 until 9) addSlot(newHotbarSlot(inventory, column, 8 + column * 18, top + 58))
         screen.render(this)
     }
 

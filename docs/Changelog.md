@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.3.8
 
+### Added
+
+- **Minecraft 26.4 on Fabric**: add a Fabric server artifact using Fabric API `0.169.3+26.4`, and raise Fabric Loader to `0.20.1`, which that API requires. Preserve the existing 26.1.2, 26.2, and 26.3 variants.
+- **Native menu slots**: Minecraft 26.4 requires a `Slot.Section` argument when constructing menu slots. Keep one shared menu implementation and select the slot factory per game version, so display slots stay non-interactive and player inventory slots keep their `INVENTORY` and `HOTBAR` sections.
+- **Serializable command registration**: Minecraft 26.4 rejects bare Brigadier argument types and suggestion providers when building the command tree. Register a serializable greedy string and a server-backed custom suggestion instead.
+
 ### Fixed
 
 - **Moonrise compatibility**: query entities through the active native spatial index instead of vanilla's `entityManager`, which Moonrise replaces. Preserve chunk ownership, unloaded-chunk checks, and entities above or below build height.
@@ -16,7 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Runtime dependencies**: Fabric and NeoForge use their native lifecycle, command, tick, and player events. EClean no longer requires Architectury API on any supported game version; the Architectury multi-module build remains. Fabric still requires Fabric API.
-- **Compatibility verification**: add checksum-pinned Moonrise `1.1.2+151ce65` real-server tests for both loaders on 26.2, alongside the existing six mod and eleven Paper server profiles. Update installation guides and Modrinth release dependencies.
+- **Compatibility verification**: add checksum-pinned Moonrise `1.1.2+151ce65` real-server tests for both loaders on 26.2, alongside the existing seven mod and eleven Paper server profiles. Update installation guides and Modrinth release dependencies.
+- **Build tooling**: Architectury Loom `1.17.495` parses the new Mojang-suffixed library versions (`lwjgl-*:3.4.3-mojang`) that Minecraft 26.4 declares; earlier Loom releases fail during Minecraft setup.
 
 ## 0.3.7
 
