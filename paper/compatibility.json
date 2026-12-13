@@ -1,7 +1,7 @@
 {
   "java": 25,
   "minimum": "1.21.5",
-  "maximum": "26.3",
+  "maximum": "26.4",
   "versions": [
     {
       "minecraft": "1.21.5",
@@ -68,6 +68,12 @@
       "build": 169,
       "channel": "BETA",
       "sha256": "185d9f4267afca48959d6a56150cf8803b6645aee10de3ed147df7ab1ff781fb"
+    },
+    {
+      "minecraft": "26.4",
+      "build": 65,
+      "channel": "ALPHA",
+      "sha256": "f0904dab9d0c12cf3880fb95021337aa1a0d58ac77c3474c14b7df60d17b414f"
     }
   ]
 }

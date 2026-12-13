@@ -6,10 +6,10 @@ EClean 支持 Minecraft **26.1.2、26.2、26.3 和 26.4** 的 Fabric 独立服�
 
 | Minecraft | 文件 | 最低 Fabric API 版本 |
 | --- | --- | --- |
-| 26.1.2 | `EClean-Modern-0.3.8-fabric-mc26.1.2.jar` | `0.155.3+26.1.2` |
-| 26.2 | `EClean-Modern-0.3.8-fabric-mc26.2.jar` | `0.161.0+26.2` |
-| 26.3 | `EClean-Modern-0.3.8-fabric-mc26.3.jar` | `0.162.0+26.3` |
-| 26.4 | `EClean-Modern-0.3.8-fabric-mc26.4.jar` | `0.169.3+26.4` |
+| 26.1.2 | `EClean-Modern-0.3.9-fabric-mc26.1.2.jar` | `0.155.3+26.1.2` |
+| 26.2 | `EClean-Modern-0.3.9-fabric-mc26.2.jar` | `0.161.0+26.2` |
+| 26.3 | `EClean-Modern-0.3.9-fabric-mc26.3.jar` | `0.162.0+26.3` |
+| 26.4 | `EClean-Modern-0.3.9-fabric-mc26.4.jar` | `0.169.3+26.4` |
 
 四个版本均需 Java 25、Fabric Loader 0.19.5 或更新版本。将匹配游戏版本的 EClean 与 Fabric API 放入服务器的 `mods/` 后启动。模组已包含 Kotlin 与配置库，无需 Fabric Language Kotlin；菜单使用原版箱子协议，客户端无需安装模组。Fabric 与 [NeoForge](NeoForge-zh.md) 通过 `mod-common` 共用原生服务端实现。
 

@@ -88,8 +88,8 @@ jobs:
       - name: Build and test Fabric and NeoForge 26.3
         run: ./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.3
 
-      - name: Build and test Fabric 26.4
-        run: ./gradlew :mod-common:check :fabric:build -PminecraftVersion=26.4
+      - name: Build and test Fabric and NeoForge 26.4
+        run: ./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.4
 
       - name: Test packaged Paper plugin on every supported version
         timeout-minutes: 30
@@ -152,6 +152,10 @@ jobs:
       - name: Test packaged Fabric 26.4 server
         timeout-minutes: 10
         run: python3 .github/scripts/mod-smoke.py fabric 26.4
+
+      - name: Test packaged NeoForge 26.4 server
+        timeout-minutes: 10
+        run: python3 .github/scripts/mod-smoke.py neoforge 26.4
 
       - name: Test production fixture integrity guards
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
@@ -219,6 +223,7 @@ jobs:
             neoforge/build/26.1.2/libs/EClean-Modern-*-neoforge-mc26.1.2.jar
             neoforge/build/26.2/libs/EClean-Modern-*-neoforge-mc26.2.jar
             neoforge/build/26.3/libs/EClean-Modern-*-neoforge-mc26.3.jar
+            neoforge/build/26.4/libs/EClean-Modern-*-neoforge-mc26.4.jar
           fail_on_unmatched_files: true
 
   publish-modrinth:
@@ -300,6 +305,11 @@ jobs:
           - loader: neoforge
             label: NeoForge
             minecraft: '26.3'
+            version-type: beta
+            dependencies: ''
+          - loader: neoforge
+            label: NeoForge
+            minecraft: '26.4'
             version-type: beta
             dependencies: ''
     steps:

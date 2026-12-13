@@ -2,11 +2,11 @@
 
 [Home](../README.md) · English | [简体中文](Paper-zh.md)
 
-EClean Modern 0.3.7 uses one Paper plugin JAR for **Minecraft 1.21.5–26.3**. **Java 25 is required on every listed version**, including older servers that normally use an older Java version. Install the shaded `EClean-Modern-*-paper.jar` in `plugins/` and restart the server.
+EClean Modern 0.3.9 uses one Paper plugin JAR for **Minecraft 1.21.5–26.4**. **Java 25 is required on every listed version**, including older servers that normally use an older Java version. Install the shaded `EClean-Modern-*-paper.jar` in `plugins/` and restart the server.
 
 ## Tested builds
 
-0.3.7 retains the compatibility list established for 0.3.5/0.3.6 and adds Paper 26.3 build 169 (Beta). CI and release checks run all eleven cases against the current packaged Paper artifact.
+0.3.9 retains the compatibility list established for 0.3.5/0.3.6 and adds Paper 26.3 build 169 (Beta) and 26.4 build 65 (Alpha). CI and release checks run all twelve cases against the current packaged Paper artifact.
 
 The original official Paper builds were checked on 2026-10-03; the 26.3 entry was added on 2026-10-10. [`paper/compatibility.json`](../paper/compatibility.json) records their build numbers, channels, and SHA-256 checksums and supplies both the CI matrix and release game metadata.
 
@@ -23,8 +23,9 @@ The original official Paper builds were checked on 2026-10-03; the 26.3 entry wa
 | 26.1.2 | 74 | Stable |
 | 26.2 | 129 | Stable |
 | 26.3 | 169 | Beta |
+| 26.4 | 65 | Alpha |
 
-The official download service has no Stable build for the three Alpha entries. Paper 26.3 currently offers Beta builds without a Stable build. Those historical and Beta builds passed the same plugin checks, but their experimental channel still applies. Prefer a Stable entry for a production server. See Paper's [download service documentation](https://docs.papermc.io/misc/downloads-service/) for channel definitions.
+The official download service has no Stable build for the three Alpha entries. Paper 26.3 and 26.4 currently offer Beta and Alpha builds without a Stable build. Those historical and Beta builds passed the same plugin checks, but their experimental channel still applies. Prefer a Stable entry for a production server. See Paper's [download service documentation](https://docs.papermc.io/misc/downloads-service/) for channel definitions.
 
 ## Why the minimum is 1.21.5
 

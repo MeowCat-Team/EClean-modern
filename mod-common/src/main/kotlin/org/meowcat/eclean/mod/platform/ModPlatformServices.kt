@@ -45,6 +45,9 @@ class ModPermissionService(
     fun player(id: String): ServerPlayer? =
         runCatching { UUID.fromString(id) }.getOrNull()?.let(server.playerList::getPlayer)
 
+    /** Completion for the console only needs the catalog's own registered defaults. */
+    fun isRegisteredDefault(node: String): Boolean = defaults.getOrDefault(node.lowercase(Locale.ROOT), true)
+
     companion object {
         /** Fabric permissions are resource identifiers; eclean.command.foo becomes eclean:command.foo. */
         fun identifier(node: String): Identifier {
@@ -83,6 +86,20 @@ class ModCommandSender(val native: CommandSourceStack, private val permissions: 
     override fun sendMessage(component: Component) = native.server.onThread {
         native.sendSystemMessage(ModText.native(component, native.server))
     }
+}
+
+/**
+ * Console completion never sends messages and has no CommandSourceStack, so this sender only
+ * answers permission queries. Minecraft 26.4 suggests through a SuggestionContext instead.
+ */
+class ModCompletionSender(
+    private val permissions: ModPermissionService,
+    private val operator: Boolean,
+) : CommonCommandSender {
+    override val name: String get() = "Server"
+    override fun hasPermission(node: String): Boolean =
+        operator && permissions.isRegisteredDefault(node)
+    override fun sendMessage(component: Component) = Unit
 }
 
 class ModPlayer(val native: ServerPlayer, private val permissions: ModPermissionService) : CommonPlayer {

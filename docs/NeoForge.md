@@ -2,15 +2,16 @@
 
 [Home](../README.md) · English | [简体中文](NeoForge-zh.md)
 
-EClean runs on NeoForge dedicated servers for Minecraft **26.1.2, 26.2 and 26.3**. Install the NeoForge server for the exact game version, then place the matching EClean JAR in `mods/`. All require **Java 25**; vanilla clients need no mod.
+EClean runs on NeoForge dedicated servers for Minecraft **26.1.2, 26.2, 26.3 and 26.4**. Install the NeoForge server for the exact game version, then place the matching EClean JAR in `mods/`. All require **Java 25**; vanilla clients need no mod.
 
 | Minecraft | Verified NeoForge | Artifact |
 | --- | --- | --- |
-| 26.1.2 | `26.1.2.114` | `EClean-Modern-0.3.8-neoforge-mc26.1.2.jar` |
-| 26.2 | `26.2.0.88` | `EClean-Modern-0.3.8-neoforge-mc26.2.jar` |
-| 26.3 | `26.3.0.66-beta` | `EClean-Modern-0.3.8-neoforge-mc26.3.jar` |
+| 26.1.2 | `26.1.2.114` | `EClean-Modern-0.3.9-neoforge-mc26.1.2.jar` |
+| 26.2 | `26.2.0.88` | `EClean-Modern-0.3.9-neoforge-mc26.2.jar` |
+| 26.3 | `26.3.0.66-beta` | `EClean-Modern-0.3.9-neoforge-mc26.3.jar` |
+| 26.4 | `26.4.0.16-beta` | `EClean-Modern-0.3.9-neoforge-mc26.4.jar` |
 
-NeoForge 26.3 is currently Beta; its EClean Modrinth artifact is also marked Beta. The 26.1.2 and 26.2 release channels remain unchanged.
+NeoForge 26.3 and 26.4 are currently Beta; their EClean Modrinth artifacts are also marked Beta. The 26.1.2 and 26.2 release channels remain unchanged.
 
 Kotlin and configuration libraries are included in the EClean artifact. EClean 0.3.8 and later do not require Architectury API. Each EClean artifact declares its exact Minecraft version.
 

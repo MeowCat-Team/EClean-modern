@@ -5,10 +5,10 @@ import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.suggestion.SuggestionProvider
 import com.mojang.brigadier.suggestion.Suggestions
 import com.mojang.brigadier.suggestion.SuggestionsBuilder
-import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.arguments.StringArgument
 import net.minecraft.commands.suggestions.ServerOnlyCustomSuggestion
 import net.minecraft.commands.suggestions.SuggestionContext
+import net.minecraft.server.level.ServerPlayer
 import java.util.concurrent.CompletableFuture
 
 // Minecraft 26.4 routes command arguments through SerializableArgument and command suggestions
@@ -18,14 +18,19 @@ import java.util.concurrent.CompletableFuture
 
 internal fun greedyStringArgument(): ArgumentType<String> = StringArgument.Greedy.INSTANCE.toBrigadier()
 
+/**
+ * 26.4 suggestions arrive as a SuggestionContext, which is not a CommandSourceStack. Only the
+ * acting player matters for EClean's catalog, so pass that through and treat anything else as
+ * console.
+ */
 internal fun commandSuggestion(
-    generate: (CommandSourceStack, SuggestionsBuilder) -> CompletableFuture<Suggestions>,
-): SuggestionProvider<CommandSourceStack> =
+    generate: (ServerPlayer?, SuggestionsBuilder) -> CompletableFuture<Suggestions>,
+): SuggestionProvider<net.minecraft.commands.CommandSourceStack> =
     object : ServerOnlyCustomSuggestion {
         override fun generate(
             server: net.minecraft.server.MinecraftServer,
             context: CommandContext<out SuggestionContext>,
             builder: SuggestionsBuilder,
         ): CompletableFuture<Suggestions> =
-            generate(context.source as CommandSourceStack, builder)
+            generate(context.source.entity() as? ServerPlayer, builder)
     }.toBrigadier()

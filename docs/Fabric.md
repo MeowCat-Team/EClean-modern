@@ -6,10 +6,10 @@ EClean runs on Fabric dedicated servers for Minecraft **26.1.2, 26.2, 26.3 and 2
 
 | Minecraft | Artifact | Minimum Fabric API |
 | --- | --- | --- |
-| 26.1.2 | `EClean-Modern-0.3.8-fabric-mc26.1.2.jar` | `0.155.3+26.1.2` |
-| 26.2 | `EClean-Modern-0.3.8-fabric-mc26.2.jar` | `0.161.0+26.2` |
-| 26.3 | `EClean-Modern-0.3.8-fabric-mc26.3.jar` | `0.162.0+26.3` |
-| 26.4 | `EClean-Modern-0.3.8-fabric-mc26.4.jar` | `0.169.3+26.4` |
+| 26.1.2 | `EClean-Modern-0.3.9-fabric-mc26.1.2.jar` | `0.155.3+26.1.2` |
+| 26.2 | `EClean-Modern-0.3.9-fabric-mc26.2.jar` | `0.161.0+26.2` |
+| 26.3 | `EClean-Modern-0.3.9-fabric-mc26.3.jar` | `0.162.0+26.3` |
+| 26.4 | `EClean-Modern-0.3.9-fabric-mc26.4.jar` | `0.169.3+26.4` |
 
 All four require Java 25 and Fabric Loader 0.19.5 or newer. Install EClean and Fabric API matching your game version in the server's `mods/` directory, then start the server. Kotlin and configuration libraries are included; Fabric Language Kotlin is unnecessary. Clients can use vanilla Minecraft: menus use the vanilla chest protocol. Fabric and [NeoForge](NeoForge.md) share their native server implementation through `mod-common`.
 

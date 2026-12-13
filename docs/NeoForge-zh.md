@@ -2,15 +2,16 @@
 
 [返回首页](../README-zh.md) · [English](NeoForge.md) | 简体中文
 
-EClean 支持 Minecraft **26.1.2、26.2 和 26.3** 的 NeoForge 独立服务端。先安装与游戏版本一致的 NeoForge 服务端，再将匹配的 EClean JAR放入 `mods/`。所有版本均需 **Java 25**，原版客户端无需安装模组。
+EClean 支持 Minecraft **26.1.2、26.2、26.3 和 26.4** 的 NeoForge 独立服务端。先安装与游戏版本一致的 NeoForge 服务端，再将匹配的 EClean JAR放入 `mods/`。所有版本均需 **Java 25**，原版客户端无需安装模组。
 
 | Minecraft | 已验证 NeoForge | 文件 |
 | --- | --- | --- |
-| 26.1.2 | `26.1.2.114` | `EClean-Modern-0.3.8-neoforge-mc26.1.2.jar` |
-| 26.2 | `26.2.0.88` | `EClean-Modern-0.3.8-neoforge-mc26.2.jar` |
-| 26.3 | `26.3.0.66-beta` | `EClean-Modern-0.3.8-neoforge-mc26.3.jar` |
+| 26.1.2 | `26.1.2.114` | `EClean-Modern-0.3.9-neoforge-mc26.1.2.jar` |
+| 26.2 | `26.2.0.88` | `EClean-Modern-0.3.9-neoforge-mc26.2.jar` |
+| 26.3 | `26.3.0.66-beta` | `EClean-Modern-0.3.9-neoforge-mc26.3.jar` |
+| 26.4 | `26.4.0.16-beta` | `EClean-Modern-0.3.9-neoforge-mc26.4.jar` |
 
-NeoForge 26.3 目前处于 Beta，其 EClean Modrinth 产物也标记为 Beta。26.1.2 与 26.2 的发布渠道保持不变。
+NeoForge 26.3 与 26.4 目前处于 Beta，其 EClean Modrinth 产物也标记为 Beta。26.1.2 与 26.2 的发布渠道保持不变。
 
 EClean 产物已包含 Kotlin 与配置库，EClean 从 0.3.8 起无需 Architectury API。每份 EClean 产物声明精确的 Minecraft 版本。
 

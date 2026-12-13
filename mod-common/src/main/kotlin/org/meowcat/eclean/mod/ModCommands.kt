@@ -6,9 +6,11 @@ import net.kyori.adventure.text.Component
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
+import net.minecraft.server.level.ServerPlayer
 import org.meowcat.eclean.command.*
 import org.meowcat.eclean.common.api.CommonCommandSender
 import org.meowcat.eclean.mod.platform.ModCommandSender
+import org.meowcat.eclean.mod.platform.ModCompletionSender
 import org.meowcat.eclean.mod.platform.ModPlayer
 import org.meowcat.eclean.mod.platform.ModWorldAccess
 import org.meowcat.eclean.lang.LanguageManager
@@ -86,12 +88,20 @@ class ModCommands(private val runtime: ModRuntime) {
         return 1
     }
 
-    fun suggest(source: CommandSourceStack, builder: SuggestionsBuilder): CompletableFuture<Suggestions> {
+    /**
+     * Minecraft 26.4 supplies suggestions from a SuggestionContext instead of a
+     * CommandSourceStack, so completion receives only what the catalog needs: who is asking and
+     * the suggestion buffer. Command completion never sends messages, so the sender here only
+     * resolves permissions.
+     */
+    fun suggest(player: ServerPlayer?, builder: SuggestionsBuilder): CompletableFuture<Suggestions> {
         val remaining = builder.remaining
         val args = remaining.trimStart().split(Regex("\\s+")).toTypedArray()
         val offset = Regex("\\s+").findAll(remaining).lastOrNull()?.range?.last?.plus(1) ?: 0
         val target = builder.createOffset(builder.start + offset)
-        dispatcher.complete(sender(source), args, source.player != null, runtime.worlds.worldNames(),
+        val sender = player?.let { ModPlayer(it, runtime.permissions) }
+            ?: ModCompletionSender(runtime.permissions, operator = true)
+        dispatcher.complete(sender, args, player != null, runtime.worlds.worldNames(),
             BuiltInRegistries.ENTITY_TYPE.keySet().map(::registryType))
             .forEach(target::suggest)
         return target.buildFuture()
