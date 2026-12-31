@@ -11,15 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Minecraft 26.4**: add Fabric and NeoForge server artifacts using Fabric API `0.169.3+26.4` and NeoForge `26.4.0.16-beta`, and raise Fabric Loader to `0.20.1`, which that API requires. Preserve the existing 26.1.2, 26.2, and 26.3 variants.
-- **Paper 26.4**: extend the tested compatibility range to 1.21.5–26.4 with checksum-pinned Paper build 65 (Alpha), while retaining the existing compile API and minimum `api-version`.
-- **Native menu slots**: Minecraft 26.4 requires a `Slot.Section` argument when constructing menu slots. Keep one shared menu implementation and select the slot factory per game version, so display slots stay non-interactive and player inventory slots keep their `INVENTORY` and `HOTBAR` sections.
-- **Serializable command registration**: Minecraft 26.4 rejects bare Brigadier argument types and suggestion providers when building the command tree, and supplies suggestions from a `SuggestionContext` rather than a `CommandSourceStack`. Register a serializable greedy string and a server-backed custom suggestion that reads only the acting player.
+- **Minecraft 26.4**: add Fabric and NeoForge (Beta) server builds. Older variants remain available. Fabric requires Loader 0.20.1 or newer and Fabric API for your Minecraft version.
+- **Paper**: extend the tested range to 1.21.5–26.4. The tested 26.4 build is 65 (Alpha).
 
-### Changed
+### Fixed
 
-- **Compatibility verification**: verify all eight mod combinations and twelve Paper builds. The NeoForge 26.4 and Paper 26.4 variants are published as Beta and Alpha respectively.
-- **Build tooling**: Architectury Loom `1.17.495` parses the new Mojang-suffixed library versions (`lwjgl-*:3.4.3-mojang`) that Minecraft 26.4 declares; earlier Loom releases fail during Minecraft setup.
+- **Trash-can search**: search in a private screen instead of chat. Find vanilla items by name in your Minecraft language, by English name, or by item ID. Select a spelling suggestion if needed, or press Esc to leave. Paper 1.21.5–1.21.6 use a private anvil for input.
 
 ## 0.3.8
 

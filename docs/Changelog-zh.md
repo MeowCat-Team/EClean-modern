@@ -11,15 +11,12 @@
 
 ### 新增
 
-- **Minecraft 26.4**：新增 Fabric 与 NeoForge 服务端产物，使用 Fabric API `0.169.3+26.4` 与 NeoForge `26.4.0.16-beta`，并将 Fabric Loader 提升到该 API 要求的 `0.20.1`，保留 26.1.2、26.2 与 26.3 产物。
-- **Paper 26.4**：以固定校验值的 Paper build 65（Alpha）扩大已测试范围至 1.21.5–26.4，保留原有编译 API 和最低 `api-version`。
-- **原生菜单槽位**：Minecraft 26.4 的菜单槽位构造需要新增的 `Slot.Section` 参数。共用同一套菜单实现，按游戏版本选择槽位工厂，展示槽位仍不可交互，玩家背包槽位保持 `INVENTORY` 与 `HOTBAR` 分区。
-- **可序列化命令注册**：Minecraft 26.4 在构建命令树时拒绝裸 Brigadier 参数类型与补全提供者，并且补全上下文是 `SuggestionContext` 而非 `CommandSourceStack`。改用可序列化的 greedy 字符串参数，以及只读取当前玩家的服务端补全。
+- **Minecraft 26.4**：新增 Fabric 和 NeoForge（Beta）服务端版本，旧版产物继续提供。Fabric 需要 Fabric Loader 0.20.1 或更新版本，以及与游戏版本匹配的 Fabric API。
+- **Paper**：已测试范围扩展至 1.21.5–26.4，其中 26.4 测试的是 build 65（Alpha）。
 
-### 变更
+### 修复
 
-- **兼容性验证**：验证全部八组模组与十二组 Paper 构建。NeoForge 26.4 与 Paper 26.4 分别以 Beta 与 Alpha 渠道发布。
-- **构建工具**：Architectury Loom `1.17.495` 可解析 Minecraft 26.4 新引入的 Mojang 后缀依赖版本（`lwjgl-*:3.4.3-mojang`），更早的 Loom 版本会在 Minecraft 初始化阶段失败。
+- **垃圾桶搜索**：改用私有界面，搜索词不再进入聊天。支持按客户端语言搜索原版物品名，也可输入英文名或物品 ID；拼错时可点选纠错候选。按 Esc 可退出，Paper 1.21.5–1.21.6 使用私有铁砧输入。
 
 ## 0.3.8
 
