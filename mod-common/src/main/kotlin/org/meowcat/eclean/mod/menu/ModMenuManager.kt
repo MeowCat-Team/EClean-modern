@@ -1,5 +1,6 @@
 package org.meowcat.eclean.mod.menu
 
+import net.minecraft.nbt.Tag
 import net.minecraft.network.chat.Component
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -15,7 +16,6 @@ import org.meowcat.eclean.feature.stats.StatsMenuService
 import org.meowcat.eclean.feature.stats.WorldStatsProvider
 import org.meowcat.eclean.lang.LanguageManager
 import org.meowcat.eclean.platform.execution.ChunkRef
-import org.meowcat.eclean.ui.SearchSessions
 import org.meowcat.eclean.ui.menuText
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -39,7 +39,7 @@ class ModMenuManager(
     internal val inspectEntity: (ServerPlayer, String, String) -> Unit,
 ) : StatsMenuService, DenseShowService {
     private val openMenus = ConcurrentHashMap<UUID, ModNativeMenu>()
-    private val searches = SearchSessions<UUID, TrashcanScreen>()
+    private val searches = ModTrashSearch(this)
     @Volatile private var active = true
 
     internal fun component(markup: String): Component = text(menuText(markup, config().advanced.menu))
@@ -124,39 +124,14 @@ class ModMenuManager(
     }
 
     internal fun beginSearch(player: ServerPlayer, screen: TrashcanScreen) {
-        if (!isOpen(player, screen) || !screen.allowed(player)) return
-        val session = searches.begin(player.uuid, screen, 60_000)
-        scheduler.runLaterForEntity(player.uuid.toString(), 1) {
-            if (!searches.isCurrent(player.uuid, session) || !online(player) || !screen.allowed(player)) return@runLaterForEntity
+        // Close the native chest only after its slot-click transaction has completed.
+        later(player, screen) {
             player.closeContainer()
-            message(player, "menu.trashcan.search.prompt")
-        }
-        scheduler.runLaterForEntity(player.uuid.toString(), 1200) {
-            if (searches.remove(player.uuid, session) && online(player)) {
-                message(player, "menu.trashcan.search.timeout")
-            }
+            searches.open(player, screen)
         }
     }
 
-    /** A false result consumes private menu input before the loader broadcasts the chat. */
-    fun handleChat(player: ServerPlayer, input: String): Boolean {
-        if (!active) return true
-        val session = searches.current(player.uuid) ?: return true
-        if (!session.claim()) return false
-        val query = input.trim()
-        scheduler.runForEntity(player.uuid.toString()) {
-            if (!searches.remove(player.uuid, session) || !online(player)) return@runForEntity
-            if (searches.expired(session)) { message(player, "menu.trashcan.search.timeout"); return@runForEntity }
-            if (!trashcan.enabled) { message(player, "command.trash_disable"); return@runForEntity }
-            if (!permission(player, PermissionNode.TRASH_OPEN)) { message(player, "command.no_permission"); return@runForEntity }
-            if (query.equals("cancel", true)) {
-                session.value.applySearch(null)
-                message(player, "menu.trashcan.search.cancelled")
-            } else session.value.applySearch(query.take(128))
-            openScreen(player, session.value)
-        }
-        return false
-    }
+    internal fun handleSearchAction(player: ServerPlayer, payload: Tag?) = searches.respond(player, payload)
 
     /** Rechecks permissions even when a player leaves a menu idle after a reload. */
     fun tick() {
@@ -169,11 +144,7 @@ class ModMenuManager(
                 player.closeContainer()
             }
         }
-        // Tick expiry is a fallback if a scheduler rejects a timeout during shutdown/reload.
-        server.playerList.players.forEach { player ->
-            val session = searches.current(player.uuid) ?: return@forEach
-            if (searches.expired(session) && searches.remove(player.uuid, session)) message(player, "menu.trashcan.search.timeout")
-        }
+        searches.tick()
     }
 
     fun onDisconnect(playerId: UUID) {
@@ -193,7 +164,7 @@ class ModMenuManager(
 
     fun shutdown() { active = false; closeAll() }
 
-    private fun online(player: ServerPlayer): Boolean = active && !player.isRemoved && !player.hasDisconnected() &&
+    internal fun online(player: ServerPlayer): Boolean = active && !player.isRemoved && !player.hasDisconnected() &&
         server.playerList.getPlayer(player.uuid) === player
 
     private fun native(player: CommonPlayer): ServerPlayer? =

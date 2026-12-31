@@ -6,6 +6,7 @@ import org.meowcat.eclean.command.Commands
 import org.meowcat.eclean.lang.MLang
 import org.meowcat.eclean.listener.DespawnListener
 import org.meowcat.eclean.menu.MenuManager
+import org.meowcat.eclean.menu.trashcan.LegacyTrashSearchScreen
 
 open class EClean : JavaPlugin {
     companion object {
@@ -31,6 +32,7 @@ open class EClean : JavaPlugin {
         Commands.register()
         services.commonPlatform.eventBus.register(DespawnListener)
         services.commonPlatform.eventBus.register(MenuManager)
+        services.commonPlatform.eventBus.register(LegacyTrashSearchScreen)
         services.messages.info("EClean-Modern enabled. Author: 404E")
     }
 

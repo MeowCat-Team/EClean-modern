@@ -8,8 +8,8 @@ import net.neoforged.bus.api.EventPriority
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.ModContainer
 import net.neoforged.fml.loading.FMLPaths
-import net.neoforged.neoforge.event.ServerChatEvent
 import net.neoforged.neoforge.event.RegisterCommandsEvent
+import net.neoforged.neoforge.event.entity.player.CustomClickActionEvent
 import net.neoforged.neoforge.event.entity.player.PlayerEvent
 import net.neoforged.neoforge.event.server.ServerStartedEvent
 import net.neoforged.neoforge.event.server.ServerStoppingEvent
@@ -32,12 +32,6 @@ class NeoForgeLoaderHooks(container: ModContainer) : ModLoaderHooks {
     override val configDirectory: Path = FMLPaths.CONFIGDIR.get()
     override val version: String = container.modInfo.version.toString()
     override val resolvesPermissionHierarchy: Boolean = true
-    @Volatile private var chatInput: ((ServerPlayer, String) -> Boolean)? = null
-
-    override fun registerChatInput(handler: (ServerPlayer, String) -> Boolean) {
-        check(chatInput == null) { "EClean chat input is already registered" }
-        chatInput = handler
-    }
 
     @SubscribeEvent
     fun registerCommands(event: RegisterCommandsEvent) = ECleanMod.registerCommands(event.dispatcher)
@@ -62,9 +56,9 @@ class NeoForgeLoaderHooks(container: ModContainer) : ModLoaderHooks {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    fun onChat(event: ServerChatEvent) {
-        // Menu search uses the original text, before decoration and public broadcast.
-        if (chatInput?.invoke(event.player, event.rawText) == false) event.isCanceled = true
+    fun onDialogResponse(event: CustomClickActionEvent) {
+        val player = event.player ?: return
+        if (ECleanMod.handleDialogAction(player, event.identifier, event.payload)) event.isCanceled = true
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

@@ -35,9 +35,9 @@ Use dimension identifiers such as `minecraft:overworld` for world arguments. Van
 /eclean show
 ```
 
-`/ecl` is an alias. Commands and menu actions require operator level 2 by default. Statistics and cleanup visit loaded full chunks without loading new chunks. Recovery preserves native item components; natural-despawn recovery follows NeoForge's expiration event and respects custom item lifespans and extensions from other mods. Menus use vanilla chest screens, including private chat search, manual deposits and withdrawals, and scoped density confirmation. Temporary teleports return after 30 seconds. Trash contents and return locations remain in memory and do not survive a server restart.
+`/ecl` is an alias. Commands and menu actions require operator level 2 by default. Statistics and cleanup visit loaded full chunks without loading new chunks. Recovery preserves native item components; natural-despawn recovery follows NeoForge's expiration event and respects custom item lifespans and extensions from other mods. Menus support manual deposits and withdrawals and scoped density confirmation. Temporary teleports return after 30 seconds. Trash contents and return locations remain in memory and do not survive a server restart.
 
-Search text is captured before public chat formatting and is not broadcast. Permissions use NeoForge's native PermissionAPI and dotted nodes such as `eclean.command.clean.all`; a custom handler's decision is final. See the [permission reference](Permissions.md).
+Trash-can search uses a private vanilla dialog with client-language vanilla names, item IDs, and selectable spelling suggestions. Press Esc to exit; no client mod is required. Permissions use NeoForge's native PermissionAPI and dotted nodes such as `eclean.command.clean.all`; a custom handler's decision is final. See the [permission reference](Permissions.md).
 
 With a cleanup module enabled and `cleanup.cleanWhenNoPlayers: true`, cleanup keeps an empty server ticking. Otherwise the configured empty-server pause remains active; unfinished manual work keeps ticking until completion. Update checks respect `global.updateCheck` and `advanced.update.enabled`. PlaceholderAPI and Bukkit bStats apply to Paper/Folia.
 

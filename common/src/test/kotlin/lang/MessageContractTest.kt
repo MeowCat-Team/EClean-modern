@@ -8,6 +8,8 @@ import org.meowcat.eclean.util.*
 
 class MessageContractTest {
     private val parameters = Regex("\\{([A-Za-z0-9_]+)\\}")
+    private val retiredChatSearchKeys = listOf("prompt", "timeout", "cancelled", "reset", "lore")
+        .map { "menu.trashcan.search.$it" }.toSet()
 
     @Test fun `bundled translations have identical parameter contracts and render without unresolved tokens`() {
         val manager = LanguageManager(java.nio.file.Path.of("."))
@@ -96,8 +98,11 @@ class MessageContractTest {
             val bundled = manager.bundledSnapshot(language).templates
             assertTrue(defaults.isNotEmpty())
             defaults.keys.filter { it != "command.reload_done" }.forEach { key ->
-                assertEquals(bundled.getValue(key), manager[key], "$language: $key")
+                // Retired chat-search keys are deliberately no longer bundled; users' old files are left intact.
+                val expected = if (key in retiredChatSearchKeys) defaults.getValue(key) else bundled.getValue(key)
+                assertEquals(expected, manager[key], "$language: $key")
             }
+            assertEquals(bundled.getValue("menu.trashcan.search.dialog.hint"), manager["menu.trashcan.search.dialog.hint"])
             assertEquals(custom, manager["command.reload_done"])
             assertEquals(original, Files.readString(target))
             manager.reload(language)

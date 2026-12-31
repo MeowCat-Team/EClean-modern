@@ -27,17 +27,20 @@ import org.meowcat.eclean.command.PermissionNode
 import org.meowcat.eclean.common.api.ScheduledTask
 import org.meowcat.eclean.common.api.Scheduler
 import org.meowcat.eclean.config.Config
+import org.meowcat.eclean.feature.trashcan.ItemSearchCandidate
 import org.meowcat.eclean.feature.trashcan.TrashcanItemStore
 import org.meowcat.eclean.feature.trashcan.TrashcanManager
 import org.meowcat.eclean.menu.MenuManager
 import org.meowcat.eclean.menu.stats.StatsMenu
 import org.meowcat.eclean.menu.trashcan.TrashcanMenu
+import org.meowcat.eclean.menu.trashcan.PaperTrashSearch
+import org.meowcat.eclean.menu.trashcan.PaperTrashSearchScreen
 import org.meowcat.eclean.platform.Schedulers
 import org.meowcat.eclean.ui.UiDisplayable
 import org.meowcat.eclean.ui.UiMenu
 import org.meowcat.eclean.ui.UiPager
 import java.util.UUID
-import java.util.concurrent.CompletableFuture
+import java.util.Locale
 import kotlin.test.*
 
 class MenuSafetyTest {
@@ -47,11 +50,14 @@ class MenuSafetyTest {
 
     private lateinit var viewer: PlayerMock
     private lateinit var scheduler: QueuedPlayerScheduler
+    private lateinit var searchScreen: RecordingSearchScreen
 
     @BeforeEach fun reset() {
         resetConfig()
         scheduler = QueuedPlayerScheduler(plugin.services.commonPlatform.scheduler)
         Schedulers.init(scheduler)
+        searchScreen = RecordingSearchScreen()
+        MenuManager.searchScreenOverride = searchScreen
         viewer = server.addPlayer("menu-${UUID.randomUUID().toString().take(8)}")
         viewer.addAttachment(plugin).setPermission("eclean.admin", true)
         viewer.inventory.clear()
@@ -60,6 +66,7 @@ class MenuSafetyTest {
     @AfterEach fun cleanup() {
         MenuManager.closeMenus()
         scheduler.runPlayerTasks()
+        MenuManager.searchScreenOverride = null
         Schedulers.init(plugin.services.commonPlatform.scheduler)
     }
 
@@ -80,7 +87,7 @@ class MenuSafetyTest {
         val component = Component.text(text)
         val event = AsyncChatEvent(true, viewer, mutableSetOf(), ChatRenderer.defaultRenderer(),
             component, component, SignedMessage.system(text, component))
-        CompletableFuture.runAsync { MenuManager.onAsyncChat(event) }.join()
+        assertTrue(AsyncChatEvent.getHandlerList().registeredListeners.none { it.listener === MenuManager })
         return event
     }
 
@@ -90,6 +97,7 @@ class MenuSafetyTest {
         assertSame(menu, MenuManager.getOpenMenu(viewer), "Search must defer closing until after the click")
         scheduler.runDelayed(1)
         assertNull(MenuManager.getOpenMenu(viewer))
+        assertNotNull(searchScreen.input)
         return menu
     }
 
@@ -171,21 +179,23 @@ class MenuSafetyTest {
         assertEquals("TYPE_0", firstName())
     }
 
-    @Test fun `search survives closing inventory and privately consumes one query on player scheduler`() {
+    @Test fun `localized dialog search accepts one query and never intercepts chat`() {
+        viewer.setLocale(Locale.SIMPLIFIED_CHINESE)
         val menu = startSearch()
-        assertTrue(chat("diamond").isCancelled)
-        assertTrue(chat("second message while processing").isCancelled)
-        assertNull(MenuManager.getOpenMenu(viewer), "Async chat must not operate the UI itself")
+        val input = assertNotNull(searchScreen.input)
+        input.submit("钻石")
+        input.submit("dirt")
+        assertFalse(chat("normal public chat").isCancelled)
+        assertNull(MenuManager.getOpenMenu(viewer), "Search must finish on the player scheduler")
         scheduler.runPlayerTasks()
         assertSame(menu, MenuManager.getOpenMenu(viewer))
         assertEquals(Material.DIAMOND, menu.inventory.getItem(0)?.type)
         assertTrue(menu.inventory.getItem(1)?.type?.isAir != false)
-        assertFalse(chat("normal public chat").isCancelled)
     }
 
     @Test fun `search cancellation reopens unfiltered menu and releases chat`() {
         val menu = startSearch()
-        assertTrue(chat(" CANCEL ").isCancelled)
+        searchScreen.input!!.cancel()
         scheduler.runPlayerTasks()
         assertSame(menu, MenuManager.getOpenMenu(viewer))
         assertEquals(2, (0 until 45).count { menu.inventory.getItem(it)?.type?.isAir == false })
@@ -194,15 +204,18 @@ class MenuSafetyTest {
 
     @Test fun `search times out and does not intercept later chat`() {
         startSearch()
-        scheduler.runDelayed(MenuManager.SEARCH_TIMEOUT_TICKS)
+        val submit = searchScreen.input!!.submit
+        scheduler.runDelayed(PaperTrashSearch.TIMEOUT_TICKS)
+        submit("diamond")
+        scheduler.runPlayerTasks()
         assertFalse(chat("public after timeout").isCancelled)
         assertNull(MenuManager.getOpenMenu(viewer))
     }
 
-    @Test fun `search permission revocation keeps input private without reopening menu`() {
+    @Test fun `search permission revocation prevents reopening menu`() {
         startSearch()
         viewer.addAttachment(plugin).setPermission(PermissionNode.TRASH_OPEN.node, false)
-        assertTrue(chat("private search").isCancelled)
+        searchScreen.input!!.submit("diamond")
         scheduler.runPlayerTasks()
         assertNull(MenuManager.getOpenMenu(viewer))
         assertFalse(chat("normal chat").isCancelled)
@@ -211,14 +224,14 @@ class MenuSafetyTest {
     @Test fun `disabling trash while searching cannot reopen menu`() {
         startSearch()
         Config.update { it.copy(trashcan = it.trashcan.copy(enabled = false)) }
-        assertTrue(chat("diamond").isCancelled)
+        searchScreen.input!!.submit("diamond")
         scheduler.runPlayerTasks()
         assertNull(MenuManager.getOpenMenu(viewer))
     }
 
     @Test fun `quit cancels search and queued completion cannot reopen menu`() {
         startSearch()
-        assertTrue(chat("diamond").isCancelled)
+        searchScreen.input!!.submit("diamond")
         MenuManager.onPlayerQuit(PlayerQuitEvent(viewer, Component.empty()))
         scheduler.runPlayerTasks()
         assertNull(MenuManager.getOpenMenu(viewer))
@@ -227,12 +240,66 @@ class MenuSafetyTest {
 
     @Test fun `opening another menu invalidates queued search completion`() {
         startSearch()
-        assertTrue(chat("diamond").isCancelled)
+        searchScreen.input!!.submit("diamond")
         val replacement = UiMenu(plugin, "replacement", 1, true)
         MenuManager.openMenu(replacement, viewer)
         scheduler.runPlayerTasks()
         assertSame(replacement, MenuManager.getOpenMenu(viewer))
         assertSame(replacement.inventory, viewer.openInventory.topInventory)
+    }
+
+    @Test fun `typo asks for confirmation and stale result callbacks cannot change the selection`() {
+        val menu = startSearch()
+        val input = searchScreen.input!!
+        input.submit("diamnod")
+        scheduler.runPlayerTasks()
+        assertNull(MenuManager.getOpenMenu(viewer), "A correction must never auto-apply")
+        val choices = searchScreen.choices!!
+        assertEquals(listOf("minecraft:diamond"), choices.items.map { it.id })
+        choices.select(choices.items.single())
+        input.submit("dirt")
+        scheduler.runPlayerTasks()
+        assertSame(menu, MenuManager.getOpenMenu(viewer))
+        assertEquals(Material.DIAMOND, menu.inventory.getItem(0)?.type)
+        click(51, ClickType.RIGHT)
+        scheduler.runDelayed(1)
+        assertEquals("minecraft:diamond", searchScreen.input!!.initial)
+        searchScreen.input!!.cancel()
+        scheduler.runPlayerTasks()
+        assertEquals(Material.DIAMOND, menu.inventory.getItem(0)?.type)
+        click(51)
+        assertEquals(2, (0 until 45).count { menu.inventory.getItem(it)?.type?.isAir == false })
+    }
+
+    @Test fun `no match allows retry and an external inventory invalidates the search`() {
+        startSearch()
+        searchScreen.input!!.submit("unrelated")
+        scheduler.runPlayerTasks()
+        assertTrue(searchScreen.choices!!.items.isEmpty())
+        searchScreen.choices!!.retry()
+        scheduler.runPlayerTasks()
+        assertEquals("unrelated", searchScreen.input!!.initial)
+        val staleSubmit = searchScreen.input!!.submit
+        val unrelated = server.createInventory(null, 9)
+        viewer.openInventory(unrelated)
+        staleSubmit("diamond")
+        scheduler.runPlayerTasks()
+        assertNull(MenuManager.getOpenMenu(viewer))
+        assertSame(unrelated, viewer.openInventory.topInventory)
+    }
+
+    @Test fun `candidate removed by another viewer cannot be selected`() {
+        val (_, store) = trashMenu(ItemStack(Material.DIAMOND))
+        click(51)
+        scheduler.runDelayed(1)
+        searchScreen.input!!.submit("diamnod")
+        scheduler.runPlayerTasks()
+        val choices = searchScreen.choices!!
+        store.clear()
+        choices.select(choices.items.single())
+        scheduler.runPlayerTasks()
+        assertNull(MenuManager.getOpenMenu(viewer))
+        assertTrue(searchScreen.choices!!.items.isEmpty())
     }
 
     @Test fun `reopening same menu does not unregister replacement through close event`() {
@@ -372,6 +439,7 @@ class MenuSafetyTest {
         private val delayed = mutableListOf<Pair<Long, () -> Unit>>()
 
         override fun runForEntity(entityId: String, task: () -> Unit) { synchronized(playerTasks) { playerTasks.add(task) } }
+        override fun runAsync(task: () -> Unit) = task()
         override fun runLaterForEntity(entityId: String, delayTicks: Long, task: () -> Unit): ScheduledTask? {
             delayed.add(delayTicks to task)
             return null
@@ -386,6 +454,24 @@ class MenuSafetyTest {
             val due = delayed.filter { it.first == ticks }
             delayed.removeAll(due.toSet())
             due.forEach { it.second() }
+        }
+    }
+
+    private class RecordingSearchScreen : PaperTrashSearchScreen {
+        data class Input(val initial: String, val submit: (String) -> Unit, val cancel: () -> Unit)
+        data class Choices(val items: List<ItemSearchCandidate>, val select: (ItemSearchCandidate) -> Unit, val retry: () -> Unit)
+        var input: Input? = null
+        var choices: Choices? = null
+        override fun showInput(player: org.bukkit.entity.Player, initial: String, submit: (String) -> Unit, cancel: () -> Unit) {
+            input = Input(initial, submit, cancel)
+        }
+        override fun showChoices(player: org.bukkit.entity.Player, heading: String, items: List<ItemSearchCandidate>,
+                                 select: (ItemSearchCandidate) -> Unit, retry: () -> Unit, cancel: () -> Unit) {
+            choices = Choices(items, select, retry)
+        }
+        override fun dismiss(player: org.bukkit.entity.Player) {
+            input = null
+            choices = null
         }
     }
 }

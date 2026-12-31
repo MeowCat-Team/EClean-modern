@@ -35,9 +35,9 @@ EClean 从 0.3.8 起无需 Architectury API。Minecraft 26.2 已使用 Moonrise 
 /eclean show
 ```
 
-`/ecl` 为别名。命令与菜单操作默认要求 OP 等级 2。统计与清理只访问已加载的完整区块，不加载新区块。回收保留原生物品数据组件，自然消失回收使用 NeoForge 原生到期事件，遵循物品自定义存活时长以及其他模组提供的延寿。菜单使用原版箱子界面，支持私密聊天搜索、手动存取与指定范围的密度清理确认。临时传送在 30 秒后返回；垃圾桶与返回位置保存在内存中，不跨服务器重启保留。
+`/ecl` 为别名。命令与菜单操作默认要求 OP 等级 2。统计与清理只访问已加载的完整区块，不加载新区块。回收保留原生物品数据组件，自然消失回收使用 NeoForge 原生到期事件，遵循物品自定义存活时长以及其他模组提供的延寿。菜单支持手动存取与指定范围的密度清理确认。临时传送在 30 秒后返回；垃圾桶与返回位置保存在内存中，不跨服务器重启保留。
 
-搜索文字在公开聊天格式化前捕获，不会广播。权限使用 NeoForge 原生 PermissionAPI，节点保持 `eclean.command.clean.all` 等点分格式，自定义处理器的判断为最终结果。详见 [权限说明](Permissions-zh.md)。
+垃圾桶使用原版私有 Dialog 搜索，按客户端语言匹配原版名称或物品 ID，可点选纠错候选，按 Esc 返回；无需客户端安装模组。权限使用 NeoForge 原生 PermissionAPI，节点保持 `eclean.command.clean.all` 等点分格式，自定义处理器的判断为最终结果。详见 [权限说明](Permissions-zh.md)。
 
 清理模块开启且 `cleanup.cleanWhenNoPlayers: true` 时，清理任务会保持空服 Tick；否则继续遵守空服暂停设置，未完成的手动任务会保持 Tick 直到结束。更新检查遵循 `global.updateCheck` 与 `advanced.update.enabled`；PlaceholderAPI 与 Bukkit bStats 适用于 Paper/Folia。
 

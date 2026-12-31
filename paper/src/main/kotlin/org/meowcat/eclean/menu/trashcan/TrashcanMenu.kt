@@ -8,6 +8,7 @@ import org.meowcat.eclean.PL
 import org.meowcat.eclean.command.PermissionNode
 import org.meowcat.eclean.command.hasPermission
 import org.meowcat.eclean.config.Config
+import org.meowcat.eclean.feature.trashcan.ItemSearchCandidate
 import org.meowcat.eclean.feature.trashcan.TrashcanItemStore
 import org.meowcat.eclean.feature.trashcan.TrashcanManager
 import org.meowcat.eclean.lang.MLang
@@ -36,7 +37,7 @@ open class TrashcanMenu(
 
     private var category = TrashcanCategory.ALL
     private var sort = TrashcanSort.COUNT_DESC
-    private var searchQuery: String? = null
+    private var searchItem: ItemSearchCandidate? = null
 
     val hasPrev get() = pager.hasPrev
     val hasNext get() = pager.hasNext
@@ -113,13 +114,13 @@ open class TrashcanMenu(
     }
 
     internal fun rebuildDisplayData() {
-        val query = searchQuery
+        val itemId = searchItem?.id
         val entries = store.getEntries()
             .filter { entry ->
                 val material = entry.prototype.type
-                category.matches(TrashcanItemKind(material.name, material.isBlock, material.isEdible()))
+                category.matches(material.searchKind())
             }
-            .filter { entry -> query == null || entry.prototype.type.name.contains(query, true) }
+            .filter { entry -> itemId == null || entry.prototype.type.key.toString() == itemId }
         val sorted = when (sort) {
             TrashcanSort.COUNT_DESC -> entries.sortedByDescending { it.count }
             TrashcanSort.NAME_ASC -> entries.sortedBy { it.prototype.type.name }
@@ -273,32 +274,47 @@ open class TrashcanMenu(
         return UiButton(
             initialItem = item,
             onClickHandler = { event ->
-                if (searchQuery != null) {
-                    searchQuery = null
+                if (searchItem != null && !event.isRightClick) {
+                    applySearchItem(null)
                 } else {
                     val player = event.whoClicked as? Player
                     if (player != null) MenuManager.beginSearch(player, this)
                 }
-                rebuildDisplayData()
-                updateIcon()
                 true
             },
             updateItemHandler = { btn ->
-                val lore = if (searchQuery != null) {
-                    MLang["menu.trashcan.search.reset", "query" to searchQuery!!].lines()
+                val current = searchItem
+                val lore = if (current != null) {
+                    MLang["menu.trashcan.search.dialog.active", "query" to current.id].lines()
                 } else {
-                    MLang["menu.trashcan.search.lore"].lines()
+                    MLang["menu.trashcan.search.dialog.lore"].lines()
                 }
                 btn.setItem(buildItemStack(Material.COMPASS, 1, MLang["menu.trashcan.search.name"], lore))
             },
         )
     }
 
-    internal fun applySearchQuery(query: String?) {
-        searchQuery = query?.takeIf { it.isNotBlank() }
+    internal fun canSearch(player: Player) = isAllowed(player)
+
+    internal fun searchInitial() = searchItem?.id.orEmpty()
+
+    internal fun searchCandidates(): List<ItemSearchCandidate> {
+        val now = System.currentTimeMillis()
+        return store.getEntries().asSequence().filter { it.deadline > now }
+            .map { it.prototype.type }.distinct()
+            .map { ItemSearchCandidate(it.key.toString(), it.itemTranslationKey ?: it.translationKey()) }.toList()
+    }
+
+    internal fun applySearchItem(item: ItemSearchCandidate?) {
+        searchItem = item
+        val material = item?.let { Material.matchMaterial(it.id) }
+        if (material != null && !category.matches(material.searchKind())) category = TrashcanCategory.ALL
+        while (pager.hasPrev) pager.prevPage()
         rebuildDisplayData()
         updateIcon()
     }
+
+    private fun Material.searchKind() = TrashcanItemKind(name, isBlock, isEdible())
 
     companion object {
         private const val ITEM_PAGE_SIZE = 45

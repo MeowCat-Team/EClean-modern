@@ -1,0 +1,15 @@
+Vanilla item/block names derived from Minecraft: Java Edition 26.4.1.
+Minecraft is a trademark of Mojang Synergies AB. Item names and translations
+are from Mojang Studios' official client language data. EClean is unofficial
+and is not approved by or associated with Mojang or Microsoft.
+
+This is a search index of short item/block labels, not Minecraft resource
+files. No game code, recordings, other media, or complete language files are
+included. EClean does not claim ownership of the underlying game names.
+
+Version metadata:
+https://piston-meta.mojang.com/v1/packages/9e644161ef390571bf01f72f722d6a428aedbbfd/26.4.1.json
+Asset index:
+https://piston-meta.mojang.com/v1/packages/da4a23ffdc2e9251e3c2f374ea9ed7b8029a4f6c/36.json
+Minecraft EULA: https://www.minecraft.net/en-us/eula
+Minecraft Usage Guidelines: https://www.minecraft.net/en-us/usage-guidelines

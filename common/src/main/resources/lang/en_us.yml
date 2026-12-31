@@ -111,18 +111,23 @@ menu.trashcan.sort.lore: |-
   <gray>Click items in your inventory below to deposit them:</gray>
   <white>Left click: 1 item; right click: half; Shift+Left click: the whole stack.</white>
 menu.trashcan.search.name: <gold>Search</gold>
-menu.trashcan.search.prompt: |-
-  <white>Enter an item ID keyword, such as diamond, within 60 seconds.</white>
-  <gray>Your search will not be sent to public chat. Type cancel to cancel the search.</gray>
-menu.trashcan.search.timeout: <yellow>The search timed out. Subsequent messages will be sent to public chat.</yellow>
-menu.trashcan.search.cancelled: <yellow>Search cancelled.</yellow>
-menu.trashcan.search.reset: '<white>Current search: {query} (click to clear)</white>'
-menu.trashcan.search.lore: |-
-  <gray>Search by item ID, such as diamond.</gray>
-
-  <yellow>Click, then enter a keyword in chat.</yellow>
-  <gray>Your search is private. Enter it within 60 seconds.</gray>
-  <gray>Type cancel to cancel the search.</gray>
+menu.trashcan.search.dialog.lore: |-
+  <gray>Find an item by its name or ID.</gray>
+  <yellow>Click to open the private search.</yellow>
+menu.trashcan.search.dialog.active: |-
+  <white>Current filter: {query}</white>
+  <gray>Left-click to clear · Right-click to edit</gray>
+menu.trashcan.search.dialog.title: <gold>Trash Can · Item Search</gold>
+menu.trashcan.search.dialog.hint: <gray>Use an item name in your Minecraft language or an ID, such as minecraft:diamond.</gray>
+menu.trashcan.search.dialog.query: Item name or ID
+menu.trashcan.search.dialog.submit: Search
+menu.trashcan.search.dialog.cancel: Back to trash
+menu.trashcan.search.dialog.retry: Edit search
+menu.trashcan.search.dialog.matches: <white>Several item types match. Choose one below.</white>
+menu.trashcan.search.dialog.suggestions: <yellow>No match. Did you mean one of these items?</yellow>
+menu.trashcan.search.dialog.not_found: <gray>No matching item in the trash can. Try another name or ID.</gray>
+menu.trashcan.search.dialog.empty: <gray>Enter an item name or ID to start searching.</gray>
+menu.trashcan.search.dialog.limited: <gray>Showing the first few results. Refine your search to find more.</gray>
 menu.trashcan.deposit_failed: <red>Could not deposit the item. Please try again later.</red>
 menu.trashcan.empty.name: <gray>No items to display</gray>
 menu.trashcan.empty.lore: |-

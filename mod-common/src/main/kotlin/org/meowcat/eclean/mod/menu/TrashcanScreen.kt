@@ -8,6 +8,7 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import org.meowcat.eclean.command.PermissionNode
 import org.meowcat.eclean.common.ui.PagerState
+import org.meowcat.eclean.feature.trashcan.ItemSearchCandidate
 import org.meowcat.eclean.mod.trash.ModTrashcanEntry
 import org.meowcat.eclean.mod.trash.trashId
 import org.meowcat.eclean.menu.trashcan.TrashcanCategory
@@ -21,23 +22,45 @@ internal class TrashcanScreen(private val manager: ModMenuManager) : ModScreen {
     private val pager = PagerState(45, { entries.size })
     private var category = TrashcanCategory.ALL
     private var sort = if (manager.config().trashcan.stacking.sortByCount) TrashcanSort.COUNT_DESC else TrashcanSort.NAME_ASC
-    private var query: String? = null
+    private var filterId: String? = null
+    var searchQuery: String = ""
+        private set
 
     override fun title(): String = manager.language["menu.trashcan.title"]
     override fun allowed(player: ServerPlayer): Boolean =
         manager.trashcan.enabled && manager.permission(player, PermissionNode.TRASH_OPEN)
 
-    fun applySearch(query: String?) { this.query = query?.takeIf { it.isNotBlank() } }
+    fun searchCandidates(): List<ItemSearchCandidate> = liveEntries().map { entry ->
+        val stack = entry.prototype
+        ItemSearchCandidate(stack.trashId(), stack.item.descriptionId)
+    }.distinctBy { it.id }.toList()
+
+    /** Recheck a selection against the live trash before installing the resolved ID. */
+    fun applySearch(id: String, query: String): Boolean {
+        val matches = liveEntries().filter { it.prototype.trashId() == id }.toList()
+        if (matches.isEmpty()) return false
+        if (matches.none { inCategory(it.prototype) }) category = TrashcanCategory.ALL
+        filterId = id
+        searchQuery = query
+        while (pager.hasPrev) pager.prevPage()
+        return true
+    }
+
+    private fun liveEntries(): Sequence<ModTrashcanEntry> {
+        val now = System.currentTimeMillis()
+        return manager.trashcan.store.getEntries().asSequence().filter { it.deadline > now }
+    }
+
+    private fun inCategory(item: ItemStack): Boolean = category.matches(TrashcanItemKind(
+        BuiltInRegistries.ITEM.getKey(item.item).path.uppercase(Locale.ROOT),
+        item.item is BlockItem, item.get(DataComponents.FOOD) != null,
+    ))
 
     private fun rebuild() {
-        val now = System.currentTimeMillis()
-        val matches = manager.trashcan.store.getEntries().filter { entry ->
+        val matches = liveEntries().filter { entry ->
             val item = entry.prototype
-            entry.deadline > now && category.matches(TrashcanItemKind(
-                BuiltInRegistries.ITEM.getKey(item.item).path.uppercase(Locale.ROOT),
-                item.item is BlockItem, item.get(DataComponents.FOOD) != null,
-            )) && (query == null || item.trashId().contains(query!!, true))
-        }
+            (filterId == null || item.trashId() == filterId) && inCategory(item)
+        }.toList()
         entries = when (sort) {
             TrashcanSort.COUNT_DESC -> matches.sortedByDescending { it.count }
             TrashcanSort.NAME_ASC -> matches.sortedBy { it.prototype.trashId() }
@@ -71,7 +94,8 @@ internal class TrashcanScreen(private val manager: ModMenuManager) : ModScreen {
         menu.setIcon(49, manager.icon(Items.COMPARATOR, manager.language["menu.trashcan.sort.name"],
             manager.language["menu.trashcan.sort.lore", "sort" to RichText(manager.language["menu.trashcan.sort.${sort.key}"])]))
         menu.setIcon(51, manager.icon(Items.COMPASS, manager.language["menu.trashcan.search.name"],
-            if (query == null) manager.language["menu.trashcan.search.lore"] else manager.language["menu.trashcan.search.reset", "query" to query]))
+            filterId?.let { manager.language["menu.trashcan.search.dialog.active", "query" to it] }
+                ?: manager.language["menu.trashcan.search.dialog.lore"]))
     }
 
     override fun click(menu: ModNativeMenu, player: ServerPlayer, slot: Int, click: MenuClick) {
@@ -80,7 +104,11 @@ internal class TrashcanScreen(private val manager: ModMenuManager) : ModScreen {
             53 -> { pager.nextPage(); menu.refresh() }
             47 -> { category = TrashcanCategory.entries[(category.ordinal + 1) % TrashcanCategory.entries.size]; menu.refresh() }
             49 -> { sort = TrashcanSort.entries[(sort.ordinal + 1) % TrashcanSort.entries.size]; menu.refresh() }
-            51 -> if (query != null) { query = null; menu.refresh() } else manager.beginSearch(player, this)
+            51 -> if (filterId != null && click != MenuClick.RIGHT) {
+                filterId = null
+                searchQuery = ""
+                menu.refresh()
+            } else manager.beginSearch(player, this)
             in 0 until 45 -> {
                 // The clicked entry is the one that was shown. A refresh must not remap a stale click.
                 val entry = entries.getOrNull(pager.firstIndex() + slot) ?: return

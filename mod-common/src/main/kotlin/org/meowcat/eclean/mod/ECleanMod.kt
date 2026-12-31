@@ -4,9 +4,12 @@ import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.CommandDispatcher
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
+import net.minecraft.nbt.Tag
+import net.minecraft.resources.Identifier
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.item.ItemEntity
+import org.meowcat.eclean.mod.menu.TrashSearchAction
 import org.slf4j.LoggerFactory
 
 /** Both loader entrypoints register the same events and own one runtime per running server. */
@@ -14,16 +17,13 @@ object ECleanMod {
     val logger = LoggerFactory.getLogger("EClean")
     @Volatile var active: ModRuntime? = null
         private set
-    private var initialized = false
 
-    @Synchronized
-    fun initialize(hooks: ModLoaderHooks) {
-    if (initialized) return
-    initialized = true
-    hooks.registerChatInput { player, message ->
-        val runtime = active?.takeIf { it.server === player.level().server }
-        runtime?.menus?.handleChat(player, message) ?: true
-    }
+    /** Both loaders invoke this after vanilla's packet owning-thread check. */
+    fun handleDialogAction(player: ServerPlayer, id: Identifier, payload: Tag?): Boolean {
+        if (id != TrashSearchAction.ID) return false
+        active?.takeIf { it.server.isSameThread && it.server === player.level().server }
+            ?.menus?.handleSearchAction(player, payload)
+        return true
     }
 
     fun registerCommands(dispatcher: CommandDispatcher<CommandSourceStack>) {

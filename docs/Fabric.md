@@ -36,7 +36,7 @@ Use dimension identifiers for world names: `minecraft:overworld`, `minecraft:the
 
 With a cleanup module enabled and `cleanup.cleanWhenNoPlayers: true`, the mod keeps an empty server ticking so scheduled cleanup continues. Otherwise the server can pause according to `pause-when-empty-seconds`; unfinished manual work keeps ticking until it completes. Vanilla `/tick freeze` remains under the server's control.
 
-The menus include category/sort/search controls, manual deposits, withdrawals, statistics, dense entity inspection, and rule previews before a 30-second cleanup confirmation. Temporary dense-menu teleports return after 30 seconds, retain orientation, and recover the return location after a reconnect in the same server session. Search input is private and expires after 60 seconds; enter `cancel` to exit.
+The menus include category and sort controls, manual deposits, withdrawals, statistics, dense entity inspection, and rule previews before a 30-second cleanup confirmation. Temporary dense-menu teleports return after 30 seconds, retain orientation, and recover the return location after a reconnect in the same server session. Trash-can search uses a private vanilla dialog with client-language vanilla names, item IDs, and selectable spelling suggestions. Press Esc to exit; no client mod is required.
 
 ## Permissions and integrations
 

@@ -94,6 +94,10 @@ class LangConsistencyTest {
         keys.remove("menu.dense.temp.status.\$temp")
         keys.remove("menu.trashcan.category.\${category.key}")
         keys.remove("menu.trashcan.sort.\${sort.key}")
+        keys.removeAll(setOf("menu.trashcan.search.dialog", "menu.trashcan.search.dialog.\$key",
+            "\${PaperTrashSearch.MESSAGES}.\$key", "\$MESSAGES.\$state", "\$MESSAGES.limited"))
+        keys += listOf("title", "hint", "query", "submit", "cancel", "retry", "matches", "suggestions",
+            "not_found", "empty", "limited", "lore", "active").map { "menu.trashcan.search.dialog.$it" }
         return keys
     }
 

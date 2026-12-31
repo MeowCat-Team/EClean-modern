@@ -57,7 +57,7 @@ Use `advanced.update.enabled` to control update checks; legacy `global.updateChe
 
 ## Language and appearance
 
-Plugin messages and formatted durations use `global.language`: choose `en_us` for English or `zh_cn` for Simplified Chinese. Preserve the original placeholders when editing translations. Missing translations or incompatible placeholders fall back to the bundled text and produce a log message. Entity names use Minecraft translations together with exact IDs; trash-can search uses English Material IDs.
+Plugin messages and formatted durations use `global.language`: choose `en_us` for English or `zh_cn` for Simplified Chinese. Preserve the original placeholders when editing translations. Missing translations or incompatible placeholders fall back to the bundled text and produce a log message. Entity names use Minecraft translations together with exact IDs. Trash-can search matches vanilla names from the player's own Minecraft language, English names, and item IDs. Use the ID if a resource pack or mod supplies a client-only name that the server cannot index.
 
 Menu colors replace the default gold (titles), gray (descriptions), and yellow (action hints). They do not modify the original item's metadata.
 

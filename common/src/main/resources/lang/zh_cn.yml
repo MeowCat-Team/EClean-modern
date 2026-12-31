@@ -111,18 +111,23 @@ menu.trashcan.sort.lore: |-
   <gray>点击下方背包中的物品可存入垃圾桶：</gray>
   <white>左键存入 1 个，右键存入一半，Shift+左键存入整组。</white>
 menu.trashcan.search.name: <gold>搜索</gold>
-menu.trashcan.search.prompt: |-
-  <white>请在 60 秒内输入物品 ID 的关键词，例如 diamond。</white>
-  <gray>搜索内容不会发送到公共聊天，输入 cancel 可取消搜索。</gray>
-menu.trashcan.search.timeout: <yellow>搜索已超时，之后的消息将正常发送到公共聊天。</yellow>
-menu.trashcan.search.cancelled: <yellow>已取消搜索。</yellow>
-menu.trashcan.search.reset: '<white>当前搜索：{query}（点击清除）</white>'
-menu.trashcan.search.lore: |-
-  <gray>按物品 ID 搜索，例如 diamond。</gray>
-
-  <yellow>点击后在聊天栏输入关键词。</yellow>
-  <gray>搜索内容不会公开发送，请在 60 秒内输入。</gray>
-  <gray>输入 cancel 可取消搜索。</gray>
+menu.trashcan.search.dialog.lore: |-
+  <gray>按物品名称或 ID 搜索。</gray>
+  <yellow>点击打开私有搜索。</yellow>
+menu.trashcan.search.dialog.active: |-
+  <white>当前筛选：{query}</white>
+  <gray>左键清除 · 右键修改</gray>
+menu.trashcan.search.dialog.title: <gold>垃圾桶 · 物品搜索</gold>
+menu.trashcan.search.dialog.hint: <gray>输入当前游戏语言的物品名称，或输入 ID，例如 minecraft:diamond。</gray>
+menu.trashcan.search.dialog.query: 物品名称或 ID
+menu.trashcan.search.dialog.submit: 搜索
+menu.trashcan.search.dialog.cancel: 返回垃圾桶
+menu.trashcan.search.dialog.retry: 修改搜索词
+menu.trashcan.search.dialog.matches: <white>有多个匹配的物品，请选择一种。</white>
+menu.trashcan.search.dialog.suggestions: <yellow>没有找到匹配项。你想找的是下面的物品吗？</yellow>
+menu.trashcan.search.dialog.not_found: <gray>垃圾桶里没有匹配的物品，请试试其他名称或 ID。</gray>
+menu.trashcan.search.dialog.empty: <gray>请输入物品名称或 ID。</gray>
+menu.trashcan.search.dialog.limited: <gray>这里只显示前几项，可以输入更具体的名称。</gray>
 menu.trashcan.deposit_failed: <red>未能存入物品，请稍后重试。</red>
 menu.trashcan.empty.name: <gray>暂无可显示的物品</gray>
 menu.trashcan.empty.lore: |-
