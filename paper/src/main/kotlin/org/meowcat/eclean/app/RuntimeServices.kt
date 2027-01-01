@@ -1,6 +1,5 @@
 package org.meowcat.eclean.app
 
-import org.bukkit.command.CommandSender
 import org.meowcat.eclean.PL
 import org.meowcat.eclean.common.api.CommonCommandSender
 import org.meowcat.eclean.common.api.Platform
@@ -32,6 +31,7 @@ import org.meowcat.eclean.service.PlayerTeleportService
 import org.meowcat.eclean.service.StatusSnapshotService
 import org.meowcat.eclean.service.TemporaryReturnEvent
 import org.meowcat.eclean.service.TemporaryReturnService
+import org.meowcat.eclean.sync.backend.BackendSync
 import java.util.logging.Level
 
 class RuntimeServices {
@@ -144,16 +144,19 @@ class RuntimeServices {
         ManagedConfiguredService(integrations::configure, integrations::stop),
     ))
     val configJobs = ConfigurationJobs(configuration, commonPlatform.scheduler)
+    private val sync = BackendSync(PL.dataFolder.toPath(), configuration, configJobs) { code ->
+        PL.logger.warning("EClean config sync: $code")
+    }
 
     init {
         MLang.bind(language)
         Schedulers.init(commonPlatform.scheduler)
     }
 
-    fun load(sender: CommandSender? = null) {
+    fun load() {
         commonPlatform.eventBus.register(playerSnapshots)
         playerSnapshots.start()
-        Config.load(sender)
+        sync.load()
     }
 
     fun reload(sender: CommonCommandSender, profile: org.meowcat.eclean.config.model.ConfigProfile? = null) {
@@ -199,8 +202,8 @@ class RuntimeServices {
 
     fun shutdown() {
         stopped = true
+        sync.shutdown()
         cleanupCoordinator.stop()
-        configJobs.shutdown()
         playerSnapshots.stop()
         stopConfiguredServices()
         temporaryReturnService.shutdown()

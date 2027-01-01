@@ -4,34 +4,47 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   release:
+    if: github.ref == 'refs/heads/architectury'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VELOCITY_SMOKE_MINECRAFT: '26.1.2'
     outputs:
       version: ${{ steps.version.outputs.version }}
+      modrinth-version-type: ${{ steps.version.outputs.modrinth-version-type }}
       game-version: ${{ steps.version.outputs.game-version }}
       game-versions: ${{ steps.version.outputs.game-versions }}
+      velocity-game-version: ${{ steps.version.outputs.velocity-game-version }}
+      paper-file: ${{ steps.assets.outputs.paper-file }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: architectury
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
-      - name: Read project version
+      - name: Validate release version and compatibility metadata
         id: version
         run: |
-          V=$(grep -oP 'version\s*=\s*"\K[^"]+' build.gradle.kts)
-          if [ -z "$V" ]; then
-            echo "::error::无法从 build.gradle.kts 读取 version"
-            exit 1
-          fi
-          echo "version=$V" >> "$GITHUB_OUTPUT"
           python3 - <<'PY'
           import json, os, re
           from pathlib import Path
+
+          gradle = Path("build.gradle.kts").read_text(encoding="utf-8")
+          assignments = re.findall(r"(?m)^[ \t]*version[ \t]*=[ \t]*(.*)$", gradle)
+          if len(assignments) != 1:
+              raise SystemExit("Expected exactly one version assignment in build.gradle.kts")
+          number = r"(?:0|[1-9][0-9]*)"
+          version = re.fullmatch(rf'"({number}\.{number}\.{number}(-beta\.{number})?)"[ \t]*(?://.*)?', assignments[0])
+          if not version:
+              raise SystemExit("Expected a literal version in MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-beta.N form")
+          prerelease = bool(version.group(2))
+
           data = json.loads(Path("paper/compatibility.json").read_text(encoding="utf-8"))
           versions = data["versions"]
           assert data["java"] == 25 and versions, "Paper compatibility requires Java 25 and version pins"
@@ -47,11 +60,19 @@ jobs:
           descriptor = Path("paper/src/main/resources/plugin.yml").read_text(encoding="utf-8")
           declared = re.search(r"(?m)^api-version:\s*['\"]?([^'\"\s]+)", descriptor)
           assert declared and declared.group(1) == data["minimum"], "Plugin api-version differs from the tested minimum"
+          velocity_game_version = os.environ["VELOCITY_SMOKE_MINECRAFT"]
+          assert velocity_game_version in names, "Velocity sync must use a pinned Minecraft version"
+
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"version={version.group(1)}\n")
+              output.write(f"prerelease={'true' if prerelease else 'false'}\n")
+              output.write(f"make-latest={'false' if prerelease else ''}\n")
+              output.write(f"modrinth-version-type={'beta' if prerelease else 'release'}\n")
               output.write(f"game-version={data['minimum']}-{data['maximum']}\n")
               output.write("game-versions<<PAPER_GAME_VERSIONS\n" + "\n".join(names) + "\nPAPER_GAME_VERSIONS\n")
+              output.write(f"velocity-game-version={velocity_game_version}\n")
+          print(f"Release version: {version.group(1)}")
           PY
-          echo "本次发版版本: $V"
 
       - name: Check Modrinth credentials
         env:
@@ -63,11 +84,18 @@ jobs:
           fi
 
       - name: Check tag does not exist
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          V="${{ steps.version.outputs.version }}"
-          if git ls-remote --tags origin "refs/tags/v$V" | grep -q .; then
-            echo "::error::tag v$V 已存在, 请先更新 build.gradle.kts 中的版本号"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$RELEASE_VERSION"; then
+            echo "::error::tag v$RELEASE_VERSION 已存在, 请先更新 build.gradle.kts 中的版本号"
             exit 1
+          else
+            status=$?
+            # git ls-remote --exit-code returns 2 for no match, not for transport failures.
+            if [ "$status" -ne 2 ]; then
+              exit "$status"
+            fi
           fi
 
       - name: Set up JDK 25
@@ -189,41 +217,98 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
-      - name: Extract release notes from changelog
+      - name: Verify packaged Velocity configuration sync against all four real backends
+        timeout-minutes: 45
+        shell: bash
         run: |
-          V="${{ steps.version.outputs.version }}"
-          awk -v v="$V" '$0 == "## " v { f = 1; next } /^## /{ f = 0 } f' docs/Changelog.md > release_notes.md
+          failed=()
+          for platform in paper folia fabric neoforge; do
+            echo "::group::Velocity sync with $platform ($VELOCITY_SMOKE_MINECRAFT)"
+            if ! python3 .github/scripts/velocity-sync-smoke.py "$platform" --minecraft "$VELOCITY_SMOKE_MINECRAFT"; then
+              failed+=("$platform")
+            fi
+            echo '::endgroup::'
+          done
+          if [ "${#failed[@]}" -ne 0 ]; then
+            echo "::error::Velocity synchronization failed: ${failed[*]}"
+            exit 1
+          fi
+
+      - name: Upload per-platform Velocity synchronization logs and reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Velocity-release-sync-logs
+          path: |
+            .local/velocity-sync-e2e/*/*.log
+            .local/velocity-sync-e2e/*/smoke-report.json
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+      - name: Extract release notes from changelog
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="$RELEASE_VERSION" '$0 == "## " v { f = 1; next } /^## /{ f = 0 } f' docs/Changelog.md > release_notes.md
           if [ ! -s release_notes.md ]; then
-            echo "::error::docs/Changelog.md 中没有找到版本 $V 的段落, 请先更新 changelog"
+            echo "::error::docs/Changelog.md 中没有找到版本 $RELEASE_VERSION 的段落, 请先更新 changelog"
             exit 1
           fi
           echo "--- release notes ---"
           cat release_notes.md
 
-      - name: Create and push tag
+      - name: Check all ten packaged release assets exist
+        id: assets
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          V="${{ steps.version.outputs.version }}"
+          python3 - <<'PY'
+          import os
+          import subprocess
+          from pathlib import Path
+
+          version = os.environ["RELEASE_VERSION"]
+          commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
+          paper = f"EClean-Modern-{commit}-{version}-paper.jar"
+          jar = f"EClean-Modern-{version}"
+          files = [f"paper/build/libs/{paper}", f"velocity/build/libs/{jar}-velocity.jar"]
+          files.extend(
+              f"{loader}/build/{minecraft}/libs/{jar}-{loader}-mc{minecraft}.jar"
+              for loader in ("fabric", "neoforge")
+              for minecraft in ("26.1.2", "26.2", "26.3", "26.4")
+          )
+          missing = [path for path in files if not Path(path).is_file() or not Path(path).stat().st_size]
+          if missing:
+              raise SystemExit("Missing or empty release packages:\n" + "\n".join(missing))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"paper-file={paper}\n")
+              output.write("files<<RELEASE_ASSETS\n" + "\n".join(files) + "\nRELEASE_ASSETS\n")
+          PY
+
+      - name: Create and push tag
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$RELEASE_SHA" ]; then
+            echo "::error::The packaged commit no longer matches the workflow dispatch SHA"
+            exit 1
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -a "v$V" -m "Release v$V"
-          git push origin "v$V"
+          git tag -a "v$RELEASE_VERSION" -m "Release v$RELEASE_VERSION" "$RELEASE_SHA"
+          git push origin "refs/tags/v$RELEASE_VERSION"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: v${{ steps.version.outputs.version }}
           name: v${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
           body_path: release_notes.md
-          files: |
-            paper/build/libs/EClean-Modern-*-paper.jar
-            fabric/build/26.1.2/libs/EClean-Modern-*-fabric-mc26.1.2.jar
-            fabric/build/26.2/libs/EClean-Modern-*-fabric-mc26.2.jar
-            fabric/build/26.3/libs/EClean-Modern-*-fabric-mc26.3.jar
-            fabric/build/26.4/libs/EClean-Modern-*-fabric-mc26.4.jar
-            neoforge/build/26.1.2/libs/EClean-Modern-*-neoforge-mc26.1.2.jar
-            neoforge/build/26.2/libs/EClean-Modern-*-neoforge-mc26.2.jar
-            neoforge/build/26.3/libs/EClean-Modern-*-neoforge-mc26.3.jar
-            neoforge/build/26.4/libs/EClean-Modern-*-neoforge-mc26.4.jar
+          prerelease: ${{ steps.version.outputs.prerelease }}
+          make_latest: ${{ steps.version.outputs.make-latest }}
+          files: ${{ steps.assets.outputs.files }}
           fail_on_unmatched_files: true
 
   publish-modrinth:
@@ -236,9 +321,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ needs.release.outputs.version }}
+          PAPER_FILE: ${{ needs.release.outputs.paper-file }}
         run: |
           gh release download "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" \
-            --pattern 'EClean-Modern-*-paper.jar' --dir release
+            --pattern "$PAPER_FILE" --dir release
           gh release view "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" \
             --json body --jq .body > release_notes.md
 
@@ -247,16 +333,48 @@ jobs:
         with:
           modrinth-id: VW7EmMIj # ecl-modern
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          files: release/EClean-Modern-*-paper.jar
+          files: release/${{ needs.release.outputs.paper-file }}
           modrinth-name: ${{ needs.release.outputs.version }} (Paper / Folia, MC ${{ needs.release.outputs.game-version }})
           modrinth-version: ${{ needs.release.outputs.version }}+paper.${{ needs.release.outputs.game-version }}
-          version-type: release
+          version-type: ${{ needs.release.outputs.modrinth-version-type }}
           changelog-file: release_notes.md
           loaders: |
             paper
             folia
           environment: server
           game-versions: ${{ needs.release.outputs.game-versions }}
+          java: '25'
+
+  publish-modrinth-velocity:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Download Velocity release artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          gh release download "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" \
+            --pattern "EClean-Modern-$RELEASE_VERSION-velocity.jar" --dir release
+          gh release view "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" \
+            --json body --jq .body > release_notes.md
+
+      - name: Publish Velocity to Modrinth
+        uses: Kira-NT/mc-publish@52307b03863581dec6b652b83e597aec02ebb075 # v3.3
+        with:
+          modrinth-id: VW7EmMIj # ecl-modern
+          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          files: release/EClean-Modern-${{ needs.release.outputs.version }}-velocity.jar
+          modrinth-name: ${{ needs.release.outputs.version }} (Velocity)
+          modrinth-version: ${{ needs.release.outputs.version }}+velocity
+          version-type: ${{ needs.release.outputs.modrinth-version-type }}
+          changelog-file: release_notes.md
+          loaders: velocity
+          environment: server
+          # Modrinth expects a Minecraft version. Use only the version exercised by the sync gate.
+          game-versions: ${{ needs.release.outputs.velocity-game-version }}
           java: '25'
 
   publish-modrinth-mods:
@@ -321,7 +439,7 @@ jobs:
           MOD_LOADER: ${{ matrix.loader }}
         run: |
           gh release download "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" \
-            --pattern "EClean-Modern-*-$MOD_LOADER-mc$MINECRAFT_VERSION.jar" --dir release
+            --pattern "EClean-Modern-$RELEASE_VERSION-$MOD_LOADER-mc$MINECRAFT_VERSION.jar" --dir release
           gh release view "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" \
             --json body --jq .body > release_notes.md
 
@@ -330,10 +448,10 @@ jobs:
         with:
           modrinth-id: VW7EmMIj # ecl-modern
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          files: release/EClean-Modern-*-${{ matrix.loader }}-mc${{ matrix.minecraft }}.jar
+          files: release/EClean-Modern-${{ needs.release.outputs.version }}-${{ matrix.loader }}-mc${{ matrix.minecraft }}.jar
           modrinth-name: ${{ needs.release.outputs.version }} (${{ matrix.label }}, MC ${{ matrix.minecraft }})
           modrinth-version: ${{ needs.release.outputs.version }}+${{ matrix.loader }}.${{ matrix.minecraft }}
-          version-type: ${{ matrix.version-type }}
+          version-type: ${{ needs.release.outputs.modrinth-version-type == 'beta' && 'beta' || matrix.version-type }}
           changelog-file: release_notes.md
           loaders: ${{ matrix.loader }}
           environment: server

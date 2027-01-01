@@ -1,0 +1,3 @@
+# Start with no targets. Use exact lowercase enrolled Velocity server names.
+mode: allowlist
+servers: []

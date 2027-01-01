@@ -25,6 +25,7 @@ import org.meowcat.eclean.feature.trashcan.TrashcanTicker
 import org.meowcat.eclean.lang.LanguageManager
 import org.meowcat.eclean.platform.execution.ChunkRef
 import org.meowcat.eclean.service.*
+import org.meowcat.eclean.sync.backend.BackendSync
 import org.meowcat.eclean.util.miniMessage
 import java.nio.file.Path
 import java.util.UUID
@@ -131,12 +132,15 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
         ManagedConfiguredService(updates::start, updates::stop),
     ))
     private val configJobs = ConfigurationJobs(configuration, scheduler)
+    private val sync = BackendSync(directory, configuration, configJobs) { code ->
+        ECleanMod.logger.warn("EClean config sync: {}", code)
+    }
     val commands = ModCommands(this)
 
     init { trashcan.bindMenus(menus) }
 
     fun load() {
-        configuration.loadAll()
+        sync.load()
         if (configuration.ready) {
             ECleanMod.logger.info("{} loader={}, dimensions={}, config={}", consoleText("system.started"),
                 loader.loaderName, worlds.worldNames(), directory)
@@ -147,7 +151,7 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
 
     fun shouldKeepTicking(): Boolean {
         if (stopped) return false
-        if (scheduler.hasPendingDelayedWork()) return true
+        if (scheduler.hasPendingDelayedWork() || configJobs.hasPendingManagedCommit) return true
         if (!configuration.ready) return false
         val bundle = config()
         return bundle.cleanup.cleanWhenNoPlayers &&
@@ -271,8 +275,8 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
     fun shutdown() {
         if (stopped) return
         stopped = true
+        sync.shutdown()
         coordinator.stop()
-        configJobs.shutdown()
         configuredServices.stop()
         temporaryReturns.shutdown()
         menus.shutdown()

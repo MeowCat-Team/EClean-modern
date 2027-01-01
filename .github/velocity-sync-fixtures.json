@@ -1,0 +1,31 @@
+{
+  "defaults": {
+    "paper": "26.1.2",
+    "folia": "26.1.2",
+    "fabric": "26.1.2",
+    "neoforge": "26.1.2"
+  },
+  "velocity": {
+    "version": "4.4.2",
+    "build": 1,
+    "filename": "velocity-4.4.2-1.jar",
+    "url": "https://fill-data.papermc.io/v1/objects/14b79bd5d7fb75217d5933ba5582e41b4dcaf67a16e428c6969970430a214b7d/velocity-4.4.2-1.jar",
+    "sha256": "14b79bd5d7fb75217d5933ba5582e41b4dcaf67a16e428c6969970430a214b7d"
+  },
+  "paper": {
+    "26.1.2": {
+      "build": 74,
+      "filename": "paper-26.1.2-74.jar",
+      "url": "https://fill-data.papermc.io/v1/objects/1d70b1dab9cf4a6de615209a536f3a45a2186240253c428213ce2188ab95e5f7/paper-26.1.2-74.jar",
+      "sha256": "1d70b1dab9cf4a6de615209a536f3a45a2186240253c428213ce2188ab95e5f7"
+    }
+  },
+  "folia": {
+    "26.1.2": {
+      "build": 8,
+      "filename": "folia-26.1.2-8.jar",
+      "url": "https://fill-data.papermc.io/v1/objects/607afd1c3320008e1ffd2eaee6780ace4419d5f8c527b75e79f259be79ebf57b/folia-26.1.2-8.jar",
+      "sha256": "607afd1c3320008e1ffd2eaee6780ace4419d5f8c527b75e79f259be79ebf57b"
+    }
+  }
+}

@@ -2,7 +2,7 @@
 
 [返回首页](../README-zh.md) · [English](Building.md) | 简体中文
 
-`architectury` 分支包含五个模块：`common` 提供平台无关的规则与服务，`paper` 负责 Paper/Folia 适配，`mod-common` 提供共用原生 Minecraft 运行时，`fabric` 与 `neoforge` 提供加载器入口和转换后的产物。默认构建两种加载器的 Minecraft 26.1.2 版本，需要 JDK 25。Paper 插件位于 `paper/build/libs/`，模组位于 `<loader>/build/<minecraftVersion>/libs/`；Paper API 仍固定为 `26.1.2.build.74-stable`。
+`architectury` 分支包含六个模块：`common` 提供平台无关的规则与服务，`paper` 负责 Paper/Folia 适配，`mod-common` 提供共用原生 Minecraft 运行时，`fabric` 与 `neoforge` 提供加载器入口和转换后的产物，`velocity` 提供代理端集中配置。默认构建两种加载器的 Minecraft 26.1.2 版本，需要 JDK 25。Paper 插件位于 `paper/build/libs/`，模组位于 `<loader>/build/<minecraftVersion>/libs/`；Paper API 仍固定为 `26.1.2.build.74-stable`。单独构建代理端用 `./gradlew :velocity:build`，产物位于 `velocity/build/libs/`；使用方法见 [Velocity 集中配置](Velocity-zh.md)。
 
 项目提交 Gradle 依赖锁与 SHA-256 校验清单，wrapper 下载使用官方 SHA-256，CI Action 固定提交。校验清单以当前成功构建的依赖为基线，并不等同于漏洞扫描或所有发布方签名验证。
 
@@ -29,18 +29,19 @@ Architectury 根据目标加载器转换 `mod-common`。最终模组包含领域
 
 ## 发布版本
 
-手动触发的 `Release` 工作流会构建并测试 `architectury` 分支，创建 tag 前使用 Paper 最终插件验证兼容清单中的每个版本，并使用六份 Fabric/NeoForge 产物分别启动真实服务端。工作流从 `build.gradle.kts` 读取版本号，从 `docs/Changelog.md` 提取更新日志。GitHub Release 包含一份 Paper/Folia JAR、三份 Fabric JAR 和三份 NeoForge JAR，之后分别发布同一份产物和日志到 [Modrinth 的 EClean-Modern 项目](https://modrinth.com/plugin/ecl-modern)。
+手动触发的 `Release` 工作流会构建 `architectury` 上触发时的确切提交。创建标签前会验证 Paper 兼容范围、八份 Fabric/NeoForge 产物，以及 Minecraft 26.1.2 上 Velocity 与 Paper、Folia、Fabric、NeoForge 的真实集中配置联动。工作流从 `build.gradle.kts` 读取版本号，从 `docs/Changelog.md` 提取日志。GitHub Release 包含十份 JAR：Paper/Folia、Velocity 各一份，Fabric、NeoForge 各四份；之后将同一批产物发布至 [Modrinth](https://modrinth.com/plugin/ecl-modern)。
 
-请在仓库的 Actions secrets 中配置 `MODRINTH_TOKEN`，使用有权为项目 `VW7EmMIj`（`ecl-modern`）创建版本的 Modrinth 令牌。工作流会在创建 tag 前检查令牌。Paper/Folia 使用兼容清单中的完整已测试列表，历史 Alpha 与 26.3 Beta 构建在测试时显式启用。NeoForge 26.3 以 `version-type: beta` 发布，其余模组变体仍为 Release。模组版本标注精确的游戏与加载器元数据，Fabric 需要 Fabric API；Architectury API 不再是运行时或 Modrinth 依赖。
+请在仓库 Actions secrets 中配置有权为项目 `VW7EmMIj`（`ecl-modern`）创建版本的 `MODRINTH_TOKEN`。`0.4.0-beta.1` 这类版本是 GitHub 预发布，不替换 Latest，全部 Modrinth 产物走 Beta 渠道。正式发布时，NeoForge 26.3/26.4 变体仍为 Beta。Paper/Folia 使用兼容清单；Velocity 只标注四平台联动实测的游戏版本。各模组版本使用精确的游戏和加载器元数据，Fabric 需要 Fabric API，不需要 Architectury API。
 
 Modrinth 版本号与显示名称标注平台及支持的游戏版本：
 
 | 产物 | 版本号 | 显示名称 |
 | --- | --- | --- |
 | Paper/Folia | `<version>+paper.<minimum>-<maximum>` | `<version> (Paper / Folia, MC <minimum>-<maximum>)` |
+| Velocity | `<version>+velocity.<minecraft>` | `<version> (Velocity, MC <minecraft>)` |
 | Fabric | `<version>+fabric.<minecraft>` | `<version> (Fabric, MC <minecraft>)` |
 | NeoForge | `<version>+neoforge.<minecraft>` | `<version> (NeoForge, MC <minecraft>)` |
 
 0.3.7 的 Paper 版本号为 `0.3.7+paper.1.21.5-26.3`，显示名称为 `0.3.7 (Paper / Folia, MC 1.21.5-26.3)`。NeoForge 示例为 `0.3.7+neoforge.26.2` / `0.3.7 (NeoForge, MC 26.2)`。工作流显式设置 `modrinth-version` 与 `modrinth-name`；Modrinth 的部分列表与选择器可能显示版本号。若 GitHub Release 已成功、Modrinth 发布失败，可使用 **Re-run failed jobs** 重跑失败的发布任务，无需重新创建 tag 或构建。
 
-已发布的版本可运行 **Modrinth version names** 工作流，填写基础版本号（例如 `0.3.4`）。它只按该发布原有的游戏版本更新名称和版本号：单版本继续标注精确版本，多版本 Paper 使用范围，并保留文件和游戏元数据。可先在本地运行 `python .github/scripts/modrinth-names.py --base-version 0.3.4 --check` 预览改名计划。
+已发布的正式版本可运行 **Modrinth version names** 工作流，填写基础版本号（例如 `0.3.4`）。它只按该发布原有的游戏版本更新名称和版本号，并保留文件和游戏元数据。可先在本地运行 `python .github/scripts/modrinth-names.py --base-version 0.3.4 --check` 预览改名计划。

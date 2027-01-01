@@ -1,0 +1,635 @@
+"""Exercise packaged EClean policy synchronization on real loopback-only servers."""
+
+from __future__ import annotations
+
+import argparse
+from contextlib import ExitStack, contextmanager
+import importlib.util
+import json
+import os
+from pathlib import Path, PurePosixPath
+import re
+import secrets
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import tomllib
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+from zipfile import ZipFile
+
+
+ROOT = Path(__file__).resolve().parents[2]
+WORK = ROOT / ".local/velocity-sync-e2e"
+PLATFORMS = {"paper": "Paper", "folia": "Folia", "fabric": "Fabric", "neoforge": "NeoForge"}
+MODS = ("fabric", "neoforge")
+MOD_GAMES = ("26.1.2", "26.2", "26.3", "26.4")
+TOKEN_ENV = "ECLEAN_VELOCITY_SMOKE_TOKEN"
+INITIAL_LOCAL, EDITED_LOCAL, FIRST_POLICY, SECOND_POLICY = 777, 888, 432, 543
+POLL_SECONDS = 5
+FLAGS = "drop: {enabled: false}\nliving: {enabled: false}\nchunkDensity: {enabled: false}\ntrashcan: {enabled: false}\n"
+ALLOW = "mode: allowlist\nservers: [lobby]\n"
+DENY = "mode: denylist\nservers: [lobby]\n"
+ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+REVIEW_TOKEN = re.compile(r"(/?eclnetwork config (?:publish|rollback \d+) )[0-9a-f]{64}\b")
+FATAL = re.compile(
+    r"Error occurred while (?:enabling|disabling) EClean|Could not load .*EClean|InvalidPluginException|"
+    r"EClean network configuration was not started|Exception executing command|"
+    r"An unexpected error occurred (?:while )?trying to execute that command|"
+    r"Mixin apply (?:failed|for mod .* failed)|Scheduled EClean task failed|"
+    r"NoSuch(?:Method|Field)Error|AbstractMethodError|NoClassDefFoundError|IncompatibleClassChangeError|"
+    r"VerifyError|UnsupportedClassVersionError|Failed to bind|FAILED TO BIND"
+)
+
+# Use the same production mod verifier as the standalone release compatibility smoke.
+mod_spec = importlib.util.spec_from_file_location("mod_smoke", Path(__file__).with_name("mod-smoke.py"))
+assert mod_spec is not None and mod_spec.loader is not None
+mod_smoke = importlib.util.module_from_spec(mod_spec)
+mod_spec.loader.exec_module(mod_smoke)
+
+
+def write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def read_json(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise RuntimeError(message)
+
+
+def reserve_ports() -> tuple[int, int, int]:
+    # Reserve all three simultaneously so separate requests cannot return the same port.
+    # Servers cannot inherit these sockets; an intervening bind is treated as a test failure.
+    with ExitStack() as stack:
+        sockets = [stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) for _ in range(3)]
+        for sock in sockets:
+            sock.bind(("127.0.0.1", 0))
+        proxy, backend, pull = (sock.getsockname()[1] for sock in sockets)
+        return proxy, backend, pull
+
+
+def pinned_server(pin: dict, local_fallback: Path, offline: bool) -> Path:
+    name, sha, url = pin["filename"], pin["sha256"], pin["url"]
+    # Fill's content-addressed object URL and the expected filename must both match the checked-in pin.
+    require(re.fullmatch(r"[a-z][a-z0-9.\-]+\.jar", name) is not None and
+            re.fullmatch(r"[a-f0-9]{64}", sha) is not None and
+            url == f"https://fill-data.papermc.io/v1/objects/{sha}/{name}", "Invalid official server pin")
+    primary = WORK / "servers" / name
+    candidates = (primary, WORK / "fixtures" / name, local_fallback / name)
+    target = next((path for path in candidates if path.is_file()), None)
+
+    def verify(path: Path) -> None:
+        require(mod_smoke.digest(path) == sha and ("size" not in pin or path.stat().st_size == pin["size"]),
+                f"Official server pin mismatch: {name}")
+
+    if target is not None:
+        verify(target)
+        return target
+    if offline:
+        raise FileNotFoundError(f"Missing pinned {name}; seed {primary} or omit --offline")
+    primary.parent.mkdir(parents=True, exist_ok=True)
+    request = Request(url, headers={"User-Agent": "EClean-velocity-sync-smoke (https://github.com/MeowCat-Team/EClean-modern)"})
+    # Unique partial files also permit independent platforms to prime the same cache.
+    with tempfile.NamedTemporaryFile(dir=primary.parent, suffix=".part", delete=False) as download:
+        partial = Path(download.name)
+        try:
+            with download, urlopen(request, timeout=120) as source:
+                require(urlsplit(source.geturl()).hostname == "fill-data.papermc.io", "Unexpected server download host")
+                shutil.copyfileobj(source, download)
+            verify(partial)
+            partial.replace(primary)
+        finally:
+            partial.unlink(missing_ok=True)
+    return primary
+
+
+def packaged_artifact(platform: str, game: str, version: str) -> Path:
+    if platform in MODS:
+        jar = ROOT / f"{platform}/build/{game}/libs/EClean-Modern-{version}-{platform}-mc{game}.jar"
+    elif platform == "velocity":
+        jar = ROOT / f"velocity/build/libs/EClean-Modern-{version}-velocity.jar"
+    else:
+        # The shaded plugin is specific to the checked-out revision; never pick another commit's JAR by mtime.
+        commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True).strip()
+        jar = ROOT / f"paper/build/libs/EClean-Modern-{commit}-{version}-paper.jar"
+    require(jar.is_file(), f"Build the exact release artifact before running this smoke test: {jar}")
+    return jar
+
+
+def gradle_home(args: argparse.Namespace) -> Path:
+    return (args.gradle_user_home or Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle"))).resolve()
+
+
+def paperclip_bundle(server: Path, backend: Path, game: str, gradle_cache: Path, offline: bool) -> None:
+    """Seed only the Mojang input, validated by the pinned Paperclip JAR. Let Paperclip produce its own runtime."""
+    with ZipFile(server) as archive:
+        sha, url, name = archive.read("META-INF/download-context").decode("utf-8").strip().split("\t")
+    require(re.fullmatch(r"[a-f0-9]{64}", sha) is not None and
+            PurePosixPath(name).name == name and re.fullmatch(r"mojang_[\d.]+\.jar", name) is not None and
+            urlsplit(url).scheme == "https", "Invalid Paperclip Mojang bundle metadata")
+    candidates = [ROOT / f".local/{platform}-smoke/{game}/cache" / name for platform in ("paper", "folia")]
+    candidates.append(gradle_cache / f"caches/fabric-loom/{game}/minecraft-server.jar")
+    for path in candidates:
+        if path.is_file() and mod_smoke.digest(path) == sha:
+            target = backend / "cache" / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, target)
+            return
+    require(not offline, f"No Paperclip-verified cached Mojang bundle {name}; run without --offline to allow Paperclip to fetch it")
+
+
+def mod_launch(args: argparse.Namespace, backend: Path, game: str) -> tuple[list[str], Path]:
+    loader = args.platform
+    loom_cache = gradle_home(args) / f"caches/fabric-loom/{game}"
+    bundle = loom_cache / "minecraft-server.jar"
+    manifest = loom_cache / "mojang_minecraft_info.json"
+    require(bundle.is_file() and manifest.is_file(), "The build's Mojang server bundle and version manifest are missing")
+    expected = read_json(manifest)["downloads"]["server"]["sha1"]
+    require(mod_smoke.digest(bundle, "sha1") == expected, "Mojang server bundle checksum mismatch")
+    if loader == "fabric":
+        seed = backend / ".fabric/server" / f"{game}-server.jar"
+    else:
+        seed = backend / f"libraries/net/minecraft/server/{game}/server-{game}.jar"
+    seed.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(bundle, seed)
+    gradle = args.gradle.resolve() if args.gradle else ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
+    cmd = [str(gradle), f":{loader}:prodServer"]
+    if loader == "fabric":
+        # Loom can mark prodServer UP-TO-DATE against an already used run directory. Force
+        # only that task on every launch, not its build, installer or dependency tasks.
+        cmd.append("--rerun")
+    cmd.extend((f"-PminecraftVersion={game}", f"-P{loader}RunDirectory={backend.as_posix()}",
+                "--console=plain", "--no-daemon"))
+    if loader == "fabric":
+        cmd.append("--info")  # Capture the actual -Dfabric.addMods paths passed by Loom.
+    if args.gradle_user_home:
+        cmd.extend(("-g", str(gradle_home(args))))
+    if args.offline:
+        cmd.append("--offline")
+    return cmd, bundle
+
+
+def seed_offline_neoforge(backend: Path, game: str) -> dict:
+    """Copy a successful prior production install's libraries, never its mods, configs or world."""
+    source = ROOT.resolve() / f".local/neoforge-smoke/{game}"
+    previous_path = source / "smoke-report.json"
+    require(previous_path.is_file(), f"Offline NeoForge needs a previous successful mod smoke: {previous_path}")
+    previous = read_json(previous_path)
+    require(previous.get("passed") is True and previous.get("loader") == "neoforge" and
+            previous.get("minecraft") == game and "packaged_artifact_and_pinned_dependencies" in previous.get("checks", ()),
+            f"Previous NeoForge mod smoke did not verify the requested runtime: {previous_path}")
+    libraries = source / "libraries"
+    require(libraries.is_dir() and libraries.resolve() == libraries, f"Offline NeoForge runtime is missing or linked: {libraries}")
+    for path in libraries.rglob("*"):
+        if path.suffix != ".jar" and path.name not in {"win_args.txt", "unix_args.txt"}:
+            continue
+        require(path.is_file() and path.resolve() == path, f"Offline NeoForge runtime contains a linked input: {path}")
+        target = backend / "libraries" / path.relative_to(libraries)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, target)
+    return previous["production"]
+
+
+def verify_neoforge_seed(previous: dict, current: dict) -> None:
+    for key in ("installer_sha256", "generated_server_sha256", "libraries_checked"):
+        require(current[key] and current[key] == previous.get(key),
+                f"Offline NeoForge runtime differs from the previously verified production install ({key})")
+
+
+def versioned_java() -> str:
+    if home := os.environ.get("JAVA_HOME"):
+        java = Path(home) / "bin" / ("java.exe" if os.name == "nt" else "java")
+        require(java.is_file(), "JAVA_HOME does not locate a Java executable; use Java 25")
+        return str(java)
+    java = shutil.which("java")
+    require(java is not None, "Java 25 was not found; set JAVA_HOME")
+    return java
+
+
+def jar_command(jar: Path, heap: str, *options: str) -> list[str]:
+    return [versioned_java(), "-Xms256M", f"-Xmx{heap}", "-Dfile.encoding=UTF-8", "-Duser.language=en",
+            "-Duser.country=US", "-Dterminal.jline=false", "-Dterminal.ansi=false", *options, "-jar", str(jar)]
+
+
+class Console:
+    def __init__(self, cmd: list[str], cwd: Path, log: Path, credential: str | None, stop: str | None):
+        self.log, self.stop, self.credential = log, stop, credential
+        self.changed = threading.Condition()
+        self.lines: list[str] = []
+        self.ended = False
+        self.reader_error: Exception | None = None
+        self.leaked = False
+        flags = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+        env = {name: value for name, value in os.environ.items() if name.upper() != TOKEN_ENV}
+        if credential is not None:
+            env[TOKEN_ENV] = credential
+        self.process = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                                        env=env, **flags)
+        self.thread = threading.Thread(target=self._read, daemon=True)
+        self.thread.start()
+
+    def _read(self) -> None:
+        try:
+            assert self.process.stdout is not None
+            with self.process.stdout, self.log.open("w", encoding="utf-8", buffering=1) as output:
+                for raw in self.process.stdout:
+                    line = ANSI.sub("", raw)
+                    if self.credential is not None and self.credential in line:
+                        self.leaked = True
+                        line = line.replace(self.credential, "[redacted]")
+                    output.write(REVIEW_TOKEN.sub(r"\1[redacted]", line))
+                    with self.changed:
+                        self.lines.append(line)
+                        self.changed.notify_all()
+        except Exception as error:
+            self.reader_error = error
+        finally:
+            with self.changed:
+                self.ended = True
+                self.changed.notify_all()
+
+    def offset(self) -> int:
+        with self.changed:
+            return len(self.lines)
+
+    def wait(self, pattern: str, timeout: float = 30, start: int = 0) -> re.Match[str]:
+        matcher = re.compile(pattern)
+        until = time.monotonic() + timeout
+        with self.changed:
+            while True:
+                for line in self.lines[start:]:
+                    require(not self.leaked, f"A fixture credential appeared in {self.log.name} and was redacted")
+                    require(not FATAL.search(line), f"A fatal server error was logged in {self.log.name}")
+                    if match := matcher.search(line):
+                        return match
+                start = len(self.lines)
+                remaining = until - time.monotonic()
+                if self.ended or remaining <= 0:
+                    outcome = f"Server exited (code {self.process.poll()})" if self.ended else "Timed out"
+                    raise RuntimeError(f"{outcome} waiting for {pattern!r}; see {self.log}")
+                self.changed.wait(remaining)
+
+    def send(self, command: str) -> None:
+        assert self.process.stdin is not None
+        self.process.stdin.write(command + "\n")
+        self.process.stdin.flush()
+
+    def command(self, text: str, expected: str, timeout: float = 30) -> re.Match[str]:
+        start = self.offset()
+        self.send(text)
+        return self.wait(expected, timeout, start)
+
+    def _force_stop(self) -> None:
+        if os.name == "nt":
+            if self.process.poll() is None:
+                subprocess.run(["taskkill", "/PID", str(self.process.pid), "/T", "/F"], check=False,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+                if self.process.poll() is None:
+                    self.process.kill()
+        else:
+            try:
+                os.killpg(self.process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        self.process.wait(timeout=15)
+
+    def finish(self, check_exit: bool) -> None:
+        graceful = False
+        try:
+            if self.stop is None:
+                # An offline Gradle preparation task exits without a server console.
+                self.process.wait(timeout=480)
+                graceful = True
+            elif self.process.poll() is None:
+                self.send(self.stop)
+                self.process.wait(timeout=75 if check_exit else 20)
+                graceful = True
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        finally:
+            if not graceful:
+                self._force_stop()
+            if self.process.stdin is not None:
+                try:
+                    self.process.stdin.close()
+                except OSError:
+                    pass
+            self.thread.join(timeout=5)
+        if check_exit:
+            outcome = "Preparation did not complete" if self.stop is None else "Server did not shut down cleanly"
+            require(graceful and self.process.returncode == 0 and self.ended and self.reader_error is None,
+                    f"{outcome} (exit {self.process.returncode}); see {self.log}")
+            require(not self.leaked, f"A fixture credential appeared in {self.log.name} and was redacted")
+            require(not any(FATAL.search(line) for line in self.lines), f"A fatal server error was logged in {self.log.name}")
+
+
+@contextmanager
+def running(cmd: list[str], cwd: Path, log: Path, credential: str, stop: str):
+    console = Console(cmd, cwd, log, credential, stop)
+    try:
+        yield console
+    except BaseException:
+        try:
+            console.finish(check_exit=False)
+        except Exception as error:
+            print(f"Failed to terminate server process; see {log} ({type(error).__name__})", file=sys.stderr)
+        raise
+    else:
+        console.finish(check_exit=True)
+
+
+def setup_proxy(directory: Path, server: Path, artifact: Path, proxy_port: int, backend_port: int, sync_port: int) -> Path:
+    with ZipFile(server) as jar:
+        config_version = tomllib.loads(jar.read("default-velocity.toml").decode("utf-8"))["config-version"]
+    write(directory / "velocity.toml", (
+        f'config-version = "{config_version}"\nbind = "127.0.0.1:{proxy_port}"\n'
+        'online-mode = false\nplayer-info-forwarding-mode = "NONE"\nforwarding-secret-file = "forwarding.secret"\n'
+        f'[servers]\nlobby = "127.0.0.1:{backend_port}"\ntry = ["lobby"]\n'
+        '[forced-hosts]\n[advanced]\nlog-command-executions = false\n[query]\nenabled = false\n'
+    ))
+    # Keep only our redacted stdout log, not an extra native log with preview confirmation tokens.
+    write(directory / "console-log4j2.xml", (
+        '<Configuration status="ERROR"><Appenders><Console name="Console" target="SYSTEM_OUT">'
+        '<PatternLayout pattern="[%d{HH:mm:ss} %level]: %msg%n%throwable"/>'
+        '</Console></Appenders><Loggers><Root level="info"><AppenderRef ref="Console"/></Root></Loggers></Configuration>\n'
+    ))
+    write(directory / "plugins/bStats/config.txt", "enabled=false\n")
+    sync = directory / "plugins/eclean/config-sync"
+    write(sync / "settings.yml", (f"enabled: true\nbind: 127.0.0.1\nport: {sync_port}\n"
+                                  f"backends: {{lobby: {TOKEN_ENV}}}\n"))
+    write(sync / "draft/scope.yml", ALLOW)
+    write(sync / "draft/default.yml", policy(FIRST_POLICY))
+    shutil.copyfile(artifact, directory / "plugins" / artifact.name)
+    return sync
+
+
+def policy(interval: int) -> str:
+    return FLAGS + f"cleanup: {{intervalSeconds: {interval}}}\n"
+
+
+def local_policy(interval: int) -> str:
+    return ("global: {language: en_us}\n" + policy(interval) +
+            "advanced: {update: {enabled: false}, bStats: {enabled: false}, papi: {enabled: false}}\n")
+
+
+def setup_backend(directory: Path, platform: str, backend_port: int, sync_port: int) -> Path:
+    write(directory / "eula.txt", "eula=true\n")
+    write(directory / "server.properties", (
+        f"online-mode=false\nserver-ip=127.0.0.1\nserver-port={backend_port}\n"
+        "enable-query=false\nenable-rcon=false\nuse-native-transport=false\n"
+        "level-name=smoke-world\nlevel-type=minecraft:flat\n"
+        'generator-settings={"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1},'
+        '{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}],'
+        '"lakes":false,"features":false}\n'
+        "generate-structures=false\nallow-nether=false\nview-distance=2\nsimulation-distance=2\n"
+        "max-players=1\npause-when-empty-seconds=1\nsync-chunk-writes=false\n"
+    ))
+    if platform not in MODS:
+        write(directory / "bukkit.yml", "settings:\n  allow-end: false\n")
+        write(directory / "config/paper-global.yml", "spark:\n  enabled: false\n")
+    data = directory / ("config/eclean" if platform in MODS else "plugins/EClean-Modern")
+    write(data / "config.yml", "profile: normal\n")
+    write(data / "config/normal/config.yml", local_policy(INITIAL_LOCAL))
+    write(data / "sync.yml", (f"enabled: true\nendpoint: http://127.0.0.1:{sync_port}\nserver-id: lobby\n"
+                              f"token-env: {TOKEN_ENV}\npoll-seconds: {POLL_SECONDS}\n"))
+    return data
+
+
+def proxy_ready(console: Console, proxy_port: int, sync_port: int) -> None:
+    console.wait(rf"EClean backend pull is listening via HTTP at /?127\.0\.0\.1:{sync_port}\b", 90)
+    console.wait(rf"Listening on /?127\.0\.0\.1:{proxy_port}\b", 90)
+
+
+def backend_ready(console: Console, platform: str, game: str, backend_port: int) -> None:
+    if platform in MODS:
+        loader = PLATFORMS[platform]
+        console.wait(rf"EClean Modern enabled\. loader={loader}\b", 480)
+        console.wait(rf"Starting minecraft server version {re.escape(game)}\s*$", 60)
+    else:
+        console.wait(rf"(?:Loading|running) {PLATFORMS[platform]} (?:version )?{re.escape(game)}[-\s]", 240)
+        console.wait(r"EClean Modern enabled\.", 240)
+    console.wait(rf"Starting Minecraft server on /?127\.0\.0\.1:{backend_port}\b", 60)
+    console.wait(r"Done \([\d.,]+s\)! For help", 120)
+
+
+def publish(proxy: Console, revision: int, *, rollback: int | None = None, review: tuple[str, ...] = ()) -> None:
+    instruction = "publish" if rollback is None else f"rollback {rollback}"
+    before = proxy.offset()
+    proxy.send("eclnetwork config preview" if rollback is None else f"eclnetwork config {instruction}")
+    for expected in review:
+        proxy.wait(expected, start=before)
+    token = proxy.wait(rf"/eclnetwork config {instruction} ([0-9a-f]{{64}})\b", start=before).group(1)
+    suffix = "" if rollback is None else rf".*\brollback of {rollback}\b"
+    proxy.command(f"eclnetwork config {instruction} {token}", rf"Published revision {revision}\b{suffix}")
+
+
+def await_status(proxy: Console, expected: str, timeout: float = 55) -> None:
+    until = time.monotonic() + timeout
+    pattern = re.compile(expected)
+    while time.monotonic() < until:
+        status = proxy.command("eclnetwork config status", r"lobby:[^\r\n]*").group(0)
+        if pattern.search(status):
+            return
+        time.sleep(0.7)
+    raise RuntimeError(f"Backend status did not match {expected!r}; see {proxy.log}")
+
+
+def verify_applied(proxy: Console, backend: Console, cache: Path, revision: int, interval: int) -> None:
+    await_status(proxy, rf"lobby: current, target {revision}, applied {revision}\b.*applied \(reported revision {revision}\)")
+    verify_cache(cache, revision, interval)
+    verify_effective(backend, interval)
+
+
+def verify_effective(backend: Console, interval: int) -> None:
+    observed = backend.command("eclean config effective", r"\bintervalSeconds: (\d+)\s*$").group(1)
+    require(int(observed) == interval, f"Effective interval was {observed}, expected {interval}; see {backend.log}")
+
+
+def verify_cache(cache: Path, revision: int, interval: int) -> None:
+    snapshot = read_json(cache)
+    require(snapshot["revision"] == revision and snapshot["config"]["cleanup"]["intervalSeconds"] == interval,
+            f"Managed snapshot does not contain revision {revision} with interval {interval}")
+
+
+def exercise(args: argparse.Namespace, pins: dict, game: str, scratch: Path, report: dict) -> None:
+    platform = args.platform
+    proxy_dir, backend_dir = scratch / "proxy", scratch / platform
+    credential = secrets.token_urlsafe(40)
+    proxy_port, backend_port, sync_port = reserve_ports()
+    version = re.search(r'(?m)^\s*version = "([^"\r\n]+)"', (ROOT / "build.gradle.kts").read_text(encoding="utf-8")).group(1)
+    proxy_artifact = packaged_artifact("velocity", game, version)
+    backend_artifact = packaged_artifact(platform, game, version)
+    hashes = {path: mod_smoke.digest(path) for path in (proxy_artifact, backend_artifact)}
+    report["artifacts"] = {path.relative_to(ROOT).as_posix(): sha for path, sha in hashes.items()}
+    proxy_jar = pinned_server(pins["velocity"], ROOT / ".local/velocity-sync-smoke", args.offline)
+    report["servers"] = {"velocity": {key: pins["velocity"][key] for key in ("version", "build", "sha256")}}
+    sync = setup_proxy(proxy_dir, proxy_jar, proxy_artifact, proxy_port, backend_port, sync_port)
+    data = setup_backend(backend_dir, platform, backend_port, sync_port)
+    editable, cache = data / "config/normal/config.yml", data / "sync-cache.json"
+    checks = report["checks"]
+    proxy_cmd = jar_command(proxy_jar, "512M", f"-Dlog4j.configurationFile={(proxy_dir / 'console-log4j2.xml').as_uri()}")
+    if platform in MODS:
+        backend_cmd, bundle = mod_launch(args, backend_dir, game)
+        versions = tomllib.loads((ROOT / "gradle/libs.versions.toml").read_text(encoding="utf-8"))["versions"]
+    else:
+        pin = pins[platform][game]
+        backend_jar = pinned_server(pin, ROOT / f".local/{platform}-compatibility/servers", args.offline)
+        report["servers"][platform] = {key: pin[key] for key in ("build", "sha256")}
+        paperclip_bundle(backend_jar, backend_dir, game, gradle_home(args), args.offline)
+        installed = backend_dir / "plugins" / backend_artifact.name
+        shutil.copyfile(backend_artifact, installed)
+        require(mod_smoke.digest(installed) == hashes[backend_artifact], "Installed backend plugin differs from release artifact")
+        backend_cmd = jar_command(backend_jar, "1024M", "-XX:ActiveProcessorCount=4") + ["--nogui"]
+    require(mod_smoke.digest(proxy_dir / "plugins" / proxy_artifact.name) == hashes[proxy_artifact],
+            "Installed proxy plugin differs from release artifact")
+
+    def proxy_run(name: str):
+        return running(proxy_cmd, proxy_dir, scratch / name, credential, "shutdown")
+
+    offline_seed = None
+
+    def backend_run(name: str):
+        if offline_seed is not None:
+            preflight = verify_mods()
+            verify_neoforge_seed(offline_seed, preflight)
+            if name == "backend.log":
+                checks.append("offline_neoforge_seed_verified_before_launch")
+                report["production"] = preflight
+        return running(backend_cmd, ROOT if platform in MODS else backend_dir, scratch / name, credential, "stop")
+
+    def verify_mods(transcript: list[str] | None = None) -> dict:
+        return mod_smoke.verify_production(
+            ROOT, backend_dir, gradle_home(args), platform, game, backend_artifact, bundle, versions,
+            loaded_mods=mod_smoke.fabric_mod_paths(transcript) if transcript is not None and platform == "fabric" else None,
+            expected_artifact_sha256=hashes[backend_artifact],
+        )
+
+    if platform == "neoforge" and args.offline:
+        offline_seed = seed_offline_neoforge(backend_dir, game)
+        prepare = [backend_cmd[0], ":neoforge:prepareProductionMods", *backend_cmd[2:]]
+        Console(prepare, ROOT, scratch / "backend-preparation.log", credential=None, stop=None).finish(check_exit=True)
+        # backend_run re-verifies the installed mod, pinned installer, launchers, runtime JARs
+        # and exact generated server before each genuine Gradle production launch.
+        backend_cmd.extend(("-x", ":neoforge:installProductionServer"))
+
+    with backend_run("backend.log") as backend:
+        backend_ready(backend, platform, game, backend_port)
+        if platform in MODS:
+            report["production"] = verify_mods(backend.lines)
+        checks.append("packaged_artifact_and_verified_runtime")
+        verify_effective(backend, INITIAL_LOCAL)
+        require(not cache.exists(), "A fresh backend already had a managed snapshot")
+        checks.append("local_policy_before_first_publication")
+        with proxy_run("proxy.log") as proxy:
+            proxy_ready(proxy, proxy_port, sync_port)
+            publish(proxy, 1, review=(r"Targets: lobby\b",))
+            verify_applied(proxy, backend, cache, 1, FIRST_POLICY)
+            checks.append("authenticated_publication_and_applied_report_without_players")
+            write(editable, local_policy(EDITED_LOCAL))
+            backend.command("eclean reload", r"Configuration and language files reloaded")
+            verify_effective(backend, FIRST_POLICY)
+            verify_cache(cache, 1, FIRST_POLICY)
+            checks.append("local_reload_preserves_managed_policy")
+            write(sync / "draft/default.yml", policy(SECOND_POLICY))
+            publish(proxy, 2, review=(rf"cleanup\.intervalSeconds: {FIRST_POLICY} → {SECOND_POLICY}\b",))
+            verify_applied(proxy, backend, cache, 2, SECOND_POLICY)
+            checks.append("reviewed_diff_and_second_applied_report")
+            publish(proxy, 3, rollback=1, review=(rf"cleanup\.intervalSeconds: {SECOND_POLICY} → {FIRST_POLICY}\b",))
+            verify_applied(proxy, backend, cache, 3, FIRST_POLICY)
+            checks.append("rollback_publishes_new_revision")
+            write(sync / "draft/scope.yml", DENY)
+            publish(proxy, 4, review=(r"Excluded enrolled backends: lobby\b",))
+            await_status(proxy, r"lobby: excluded, target none, applied 3\b")
+        # Reopen the original archive. Observations reset on restart, so seeing applied 3
+        # under exclusion proves the stopped/started proxy actually heard another backend poll.
+        with proxy_run("proxy-restart.log") as proxy:
+            proxy_ready(proxy, proxy_port, sync_port)
+            await_status(proxy, r"lobby: excluded, target none, applied 3\b.*last check")
+            verify_cache(cache, 3, FIRST_POLICY)
+            verify_effective(backend, FIRST_POLICY)
+            checks.append("denylist_exclusion_preserves_last_applied_policy")
+        if platform == "paper":
+            # Replace the publication archive, not the listener address, token, or enrolled ID.
+            previous_snapshot = cache.read_bytes()
+            (sync / "state.json").rename(scratch / "original-publication.json")
+            write(sync / "draft/scope.yml", ALLOW)
+            started = backend.offset()
+            with proxy_run("proxy-replacement.log") as proxy:
+                proxy_ready(proxy, proxy_port, sync_port)
+                for number in range(1, 5):
+                    write(sync / "draft/default.yml", policy(600 + number))
+                    publish(proxy, number)
+                await_status(proxy, r"lobby: update, target 4, applied none\b.*rejected \(reported revision 4\) \[publisher_changed\]")
+                backend.wait(r"EClean config sync: publisher_changed\b", 45, started)
+                verify_effective(backend, FIRST_POLICY)
+                verify_cache(cache, 3, FIRST_POLICY)
+                require(cache.read_bytes() == previous_snapshot, "Replacing the authority modified the cached policy")
+                checks.append("replacement_authority_at_same_endpoint_rejected_even_at_higher_revision")
+        require(editable.read_text(encoding="utf-8") == local_policy(EDITED_LOCAL),
+                "A network publication rewrote the editable backend YAML")
+
+    with backend_run("backend-restart.log") as backend:
+        backend_ready(backend, platform, game, backend_port)
+        verify_effective(backend, FIRST_POLICY)
+        verify_cache(cache, 3, FIRST_POLICY)
+        backend.wait(r"EClean config sync: pull_failed\b", 45)
+        checks.append("cached_policy_survives_restart_without_proxy")
+
+    write(data / "sync.yml", "enabled: false\nuse-local-on-start: true\n")
+    with backend_run("backend-takeover.log") as backend:
+        backend_ready(backend, platform, game, backend_port)
+        verify_effective(backend, EDITED_LOCAL)
+        require(not cache.exists(), "Explicit local takeover did not remove the managed snapshot")
+        checks.append("disabled_sync_and_explicit_takeover_restore_edited_local_policy")
+    for path, original in hashes.items():
+        require(mod_smoke.digest(path) == original, f"Release artifact changed during smoke test: {path.name}")
+    checks.append("clean_shutdown_and_unmodified_release_artifacts")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("platform", choices=tuple(PLATFORMS))
+    parser.add_argument("--minecraft", help="Exact fixture Minecraft version (default: the checked-in platform pin)")
+    parser.add_argument("--gradle", type=Path, help="Gradle launcher for Fabric and NeoForge, default: the wrapper")
+    parser.add_argument("--gradle-user-home", type=Path, help="Gradle user home and optional already-cached Mojang bundle")
+    parser.add_argument("--offline", action="store_true", help="Use pinned cached server JARs and run Gradle offline; NeoForge requires a previous successful mod smoke for its runtime")
+    args = parser.parse_args()
+    pins = read_json(ROOT / ".github/velocity-sync-fixtures.json")
+    game = args.minecraft or pins["defaults"][args.platform]
+    allowed = MOD_GAMES if args.platform in MODS else pins[args.platform]
+    if game not in allowed:
+        parser.error(f"No {args.platform} fixture for Minecraft {game}; use one of: {', '.join(allowed)}")
+    WORK.mkdir(parents=True, exist_ok=True)
+    scratch = Path(tempfile.mkdtemp(prefix=f"{args.platform}-{game}-", dir=WORK))
+    report = {"platform": args.platform, "minecraft": game, "passed": False, "checks": []}
+    print(f"Running Velocity + {PLATFORMS[args.platform]} {game} smoke: {scratch}", flush=True)
+    try:
+        exercise(args, pins, game, scratch, report)
+        report["passed"] = True
+    except BaseException as failure:
+        report["failure"] = f"{type(failure).__name__}: {failure}"
+        raise
+    finally:
+        write(scratch / "smoke-report.json", json.dumps(report, indent=2) + "\n")
+    print(f"PASS: real Velocity + {PLATFORMS[args.platform]} {game}, {len(report['checks'])} checks ({scratch})", flush=True)
+
+
+def handle_termination(signum, _frame) -> None:
+    # Let CI cancellation unwind the server contexts before the harness exits.
+    raise SystemExit(128 + signum)
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, handle_termination)
+    main()

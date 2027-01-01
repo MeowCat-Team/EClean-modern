@@ -12,6 +12,7 @@ rootProject.name = "EClean-modern"
 
 include(":common")
 include(":paper")
+include(":velocity")
 include(":mod-common")
 include(":fabric")
 include(":neoforge")

@@ -44,12 +44,14 @@ class ConfigLoader(
         ensureDefaults(ConfigProfile.NORMAL)
     }
 
-    fun loadAll(profile: ConfigProfile): ConfigBundle = when (profile) {
-        ConfigProfile.NORMAL -> loadNormalFromText(read(ConfigFiles.NORMAL))
+    fun loadAll(profile: ConfigProfile, overlay: (ConfigBundle) -> ConfigBundle = { it }): ConfigBundle = when (profile) {
+        ConfigProfile.NORMAL -> ConfigValidator.validate(overlay(decode(
+            ConfigFiles.NORMAL, NormalConfig.serializer(), read(ConfigFiles.NORMAL),
+        ).toBundle()))
         ConfigProfile.DEV -> loadDevFromText(
             read(ConfigFiles.GLOBAL), read(ConfigFiles.CLEANUP), read(ConfigFiles.DROP),
             read(ConfigFiles.LIVING), read(ConfigFiles.CHUNK_DENSITY), read(ConfigFiles.TRASHCAN),
-            read(ConfigFiles.PER_WORLD), read(ConfigFiles.ADVANCED),
+            read(ConfigFiles.PER_WORLD), read(ConfigFiles.ADVANCED), overlay,
         )
     }
 
@@ -59,7 +61,8 @@ class ConfigLoader(
     fun loadDevFromText(
         globalText: String, cleanupText: String, dropText: String, livingText: String,
         chunkDensityText: String, trashcanText: String, perWorldText: String, advancedText: String,
-    ): ConfigBundle = ConfigValidator.validate(ConfigBundle(
+        overlay: (ConfigBundle) -> ConfigBundle = { it },
+    ): ConfigBundle = ConfigValidator.validate(overlay(ConfigBundle(
         global = decode(ConfigFiles.GLOBAL, GlobalConfig.serializer(), globalText),
         cleanup = decode(ConfigFiles.CLEANUP, CleanupConfig.serializer(), cleanupText),
         drop = decode(ConfigFiles.DROP, DropConfig.serializer(), dropText),
@@ -68,7 +71,7 @@ class ConfigLoader(
         trashcan = decode(ConfigFiles.TRASHCAN, TrashcanConfig.serializer(), trashcanText),
         perWorld = decode(ConfigFiles.PER_WORLD, PerWorldConfig.serializer(), perWorldText),
         advanced = decode(ConfigFiles.ADVANCED, AdvancedConfig.serializer(), advancedText),
-    ))
+    )))
 
     fun loadFromText(
         globalText: String, cleanupText: String, dropText: String, livingText: String,

@@ -7,6 +7,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.4.0-beta.1
+
+- **Velocity configuration sync**: review, publish and roll back backend cleanup rules from the proxy, with allowlists, denylists and group overrides. Backends pull without requiring players online.
+- **Deployment note**: install matching beta builds on Velocity and its backends, and start with a small allowlist of noncritical servers. Exclusion, proxy downtime or a changed publisher identity leaves the last valid policy in place; it does not revert to local rules automatically.
+
 ## 0.3.9
 
 ### Added

@@ -1,0 +1,13 @@
+# Enable only after enrolling backends and verifying the network/TLS configuration.
+enabled: false
+bind: 127.0.0.1
+port: 8798
+
+# Map exact lowercase Velocity server names to environment variable names, not token values.
+backends: {}
+#   survival: ECLEAN_SYNC_SURVIVAL_TOKEN
+
+# Configure TLS before binding to a non-loopback address.
+# tls:
+#   key-store: sync.p12
+#   password-env: ECLEAN_SYNC_TLS_PASSWORD

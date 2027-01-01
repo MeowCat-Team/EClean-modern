@@ -37,5 +37,6 @@ The main command is `/eclean`, with `/ecl` as an alias. Commands require OP perm
 - [Paper versions and compatibility checks](docs/Paper.md)
 - [Fabric installation and compatibility](docs/Fabric.md)
 - [NeoForge installation and compatibility](docs/NeoForge.md)
+- [Velocity centralized configuration](docs/Velocity.md): review, publish and roll back backend cleanup rules
 - [PlaceholderAPI variables](docs/Placeholders.md)
 - [Building and updating dependencies](docs/Building.md)

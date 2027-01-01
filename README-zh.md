@@ -37,5 +37,6 @@ Fabric 或 NeoForge 服务端请将匹配 **26.1.2、26.2、26.3 或 26.4** 的 
 - [Paper 版本与兼容性验证](docs/Paper-zh.md)
 - [Fabric 安装与兼容性](docs/Fabric-zh.md)
 - [NeoForge 安装与兼容性](docs/NeoForge-zh.md)
+- [Velocity 集中配置](docs/Velocity-zh.md)：审核、下发及回滚各子服的清理规则
 - [PlaceholderAPI 占位符](docs/Placeholders-zh.md)
 - [构建与依赖更新](docs/Building-zh.md)

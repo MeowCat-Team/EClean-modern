@@ -19,7 +19,7 @@ project(":neoforge").extensions.extraProperties["loom.platform"] = "neoforge"
 
 allprojects {
     group = "org.meowcat"
-    version = "0.3.9"
+    version = "0.4.0-beta.1"
 
     repositories {
         mavenCentral()

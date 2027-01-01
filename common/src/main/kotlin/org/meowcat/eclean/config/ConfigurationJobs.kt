@@ -2,6 +2,13 @@ package org.meowcat.eclean.config
 
 import org.meowcat.eclean.common.api.Scheduler
 import org.meowcat.eclean.config.model.ConfigProfile
+import org.meowcat.eclean.sync.ManagedConfig
+import org.meowcat.eclean.sync.SyncOutcome
+import org.meowcat.eclean.sync.SyncReport
+import org.meowcat.eclean.sync.SyncWire
+import org.meowcat.eclean.sync.backend.ManagedVersion
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
@@ -24,7 +31,10 @@ class ConfigurationJobs(
     private val scheduler: Scheduler,
 ) {
     @Volatile private var stopped = false
+    @Volatile var hasPendingManagedCommit = false
+        private set
     private val commitLock = Any()
+    private val managedResults = ConcurrentHashMap.newKeySet<CompletableFuture<SyncReport?>>()
     private val executor = Executors.newSingleThreadExecutor { work ->
         Thread(work, "EClean-config").apply { isDaemon = true }
     }
@@ -36,7 +46,7 @@ class ConfigurationJobs(
                     ConfigurationReloadResult.AlreadyActive(profile)
                 } else {
                     val candidate = configuration.prepare(profile)
-                    scheduler.submitGlobal {
+                    scheduler.submitConfiguration {
                         synchronized(commitLock) {
                             if (!stopped) configuration.commit(candidate, persistProfile = profile != null)
                         }
@@ -72,14 +82,65 @@ class ConfigurationJobs(
         }
     }
 
+    internal fun applyManaged(version: ManagedVersion, config: ManagedConfig): CompletableFuture<SyncReport?> {
+        val result = CompletableFuture<SyncReport?>()
+        managedResults.add(result)
+        result.whenComplete { _, _ -> managedResults.remove(result) }
+        if (!submit { result.complete(applyManagedOnWorker(version, config)) }) result.cancel(false)
+        return result
+    }
+
+    private fun applyManagedOnWorker(version: ManagedVersion, config: ManagedConfig): SyncReport? {
+        val (revision, publisherId) = version
+        if (revision <= 0 || !SyncWire.validPublisherId(publisherId)) return null
+        fun rejected(code: String) = SyncReport(revision, publisherId, SyncOutcome.REJECTED, code)
+        val applied = SyncReport(revision, publisherId, SyncOutcome.APPLIED)
+        val current = configuration.managedVersion
+        if (current != null && current.publisherId != publisherId) return rejected("publisher_changed")
+        val active = current?.revision ?: 0
+        if (revision < active) return rejected("revision_regression")
+        if (revision == active) {
+            val same = try { configuration.sameManagedConfig(config) } catch (_: Exception) { false }
+            return if (same) applied else rejected("revision_conflict")
+        }
+
+        val candidate = try { configuration.prepareManaged(version, config) }
+        catch (_: Exception) { return rejected("config_invalid") }
+
+        var result: SyncReport? = null
+        hasPendingManagedCommit = true
+        try {
+            scheduler.submitConfiguration {
+                synchronized(commitLock) {
+                    if (!stopped) {
+                        // Handle rejection here: the platform's scheduler logs escaping exceptions.
+                        result = try {
+                            configuration.commit(candidate)
+                            applied
+                        } catch (_: SyncCacheWriteFailure) { rejected("cache_write_failed") }
+                        catch (_: Exception) { rejected("activation_failed") }
+                    }
+                }
+            }.get()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } catch (_: Exception) {
+            if (!stopped) result = rejected("activation_failed")
+        } finally {
+            hasPendingManagedCommit = false
+        }
+        return if (stopped) null else result
+    }
+
     fun shutdown() {
         synchronized(commitLock) { stopped = true }
         executor.shutdownNow()
+        managedResults.forEach { it.cancel(false) }
     }
 
-    private fun submit(action: () -> Unit) {
-        if (stopped) return
-        try { executor.execute { if (!stopped) action() } }
-        catch (_: RejectedExecutionException) { /* Shutdown won the race. */ }
+    private fun submit(action: () -> Unit): Boolean {
+        if (stopped) return false
+        return try { executor.execute { if (!stopped) action() }; true }
+        catch (_: RejectedExecutionException) { false }
     }
 }

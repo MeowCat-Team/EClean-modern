@@ -1,0 +1,9 @@
+{
+  "id": "eclean",
+  "name": "EClean",
+  "version": "${version}",
+  "description": "Publishes reviewed EClean configuration to enrolled backends.",
+  "authors": ["404E"],
+  "dependencies": [],
+  "main": "org.meowcat.eclean.velocity.ECleanVelocity"
+}

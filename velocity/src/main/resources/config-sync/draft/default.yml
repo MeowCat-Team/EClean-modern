@@ -1,0 +1,9 @@
+# These are managed modules. Review their values in preview before enrolling any targets.
+drop:
+  enabled: false
+living:
+  enabled: false
+chunkDensity:
+  enabled: false
+trashcan:
+  enabled: false

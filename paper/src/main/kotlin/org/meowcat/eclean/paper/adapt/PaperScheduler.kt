@@ -5,9 +5,11 @@ import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.entity.Entity
 import org.bukkit.plugin.Plugin
+import org.bukkit.scheduler.BukkitTask
 import org.meowcat.eclean.common.api.CommonLocation
 import org.meowcat.eclean.common.api.ScheduledTask
 import org.meowcat.eclean.common.api.Scheduler
+import org.meowcat.eclean.platform.FoliaDetector
 import java.util.UUID
 import java.util.concurrent.CancellationException
 import java.util.concurrent.CompletableFuture
@@ -25,6 +27,7 @@ class PaperScheduler(private val plugin: Plugin) : Scheduler {
         val future = CompletableFuture<Unit>()
         private val started = AtomicBoolean()
         @Volatile var native: NativeTask? = null
+        @Volatile var bukkit: BukkitTask? = null
         fun run() {
             if (!started.compareAndSet(false, true) || future.isDone) return
             try { work(); future.complete(Unit) }
@@ -33,15 +36,19 @@ class PaperScheduler(private val plugin: Plugin) : Scheduler {
         override fun cancel() {
             // Running work owns its completion; do not report completion while it still mutates a region.
             if (started.compareAndSet(false, true)) {
-                try { native?.cancel() } finally { future.cancel(false) }
+                try { cancelHandle() } finally { future.cancel(false) }
             }
         }
         fun expire() {
             if (started.compareAndSet(false, true)) {
-                try { native?.cancel() } finally {
+                try { cancelHandle() } finally {
                     future.completeExceptionally(java.util.concurrent.TimeoutException("Region task did not start within 30 seconds"))
                 }
             }
+        }
+        fun cancelHandle() {
+            native?.cancel()
+            bukkit?.cancel()
         }
     }
 
@@ -57,14 +64,24 @@ class PaperScheduler(private val plugin: Plugin) : Scheduler {
         if (stopped.get()) { submission.cancel(); return submission }
         try {
             submission.native = dispatch(submission)
-            if (submission.native == null || stopped.get()) submission.cancel()
-            if (submission.future.isCancelled) submission.native?.cancel()
+            if ((submission.native == null && submission.bukkit == null) || stopped.get()) submission.cancel()
+            if (submission.future.isCancelled) submission.cancelHandle()
         } catch (error: Throwable) { submission.future.completeExceptionally(error) }
         return submission
     }
 
     override fun submitGlobal(task: () -> Unit): CompletableFuture<Unit> =
         submit(task) { s -> Bukkit.getGlobalRegionScheduler().run(plugin) { s.run() } }.future
+
+    override fun submitConfiguration(task: () -> Unit): CompletableFuture<Unit> {
+        if (FoliaDetector.isFolia()) return submitGlobal(task)
+        // Plain Paper services the Bukkit scheduler during pause-when-empty, but not the
+        // global-region compatibility scheduler. Keep this a single main-thread operation.
+        return submit(task) { submission ->
+            submission.bukkit = plugin.server.scheduler.runTask(plugin, Runnable(submission::run))
+            null
+        }.future
+    }
 
     override fun runGlobal(task: () -> Unit) { submitGlobal(task) }
 

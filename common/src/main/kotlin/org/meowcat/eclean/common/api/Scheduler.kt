@@ -23,6 +23,9 @@ interface Scheduler {
 
     fun submitGlobal(task: () -> Unit): CompletableFuture<Unit> = submit(::runGlobal, task)
 
+    /** A configuration commit must run on its owner even when the game is paused for an empty server. */
+    fun submitConfiguration(task: () -> Unit): CompletableFuture<Unit> = submitGlobal(task)
+
     /** Completion callbacks only aggregate snapshots; player/world work must dispatch again. */
     fun complete(task: () -> Unit) {
         val delivered = AtomicBoolean()
