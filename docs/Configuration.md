@@ -4,7 +4,7 @@
 
 ## Profiles
 
-Both profiles support all configuration fields and are independent. Switching profiles replaces the complete rule set. Paths below are relative to `plugins/EClean-Modern/`.
+Both profiles support all configuration fields and are independent. Switching profiles replaces the complete rule set. Paths below are relative to the EClean data directory: `plugins/EClean-Modern/` on Paper, Folia, and Purpur; `config/eclean/` on Fabric and NeoForge. The Velocity proxy uses a [separate sync configuration](Velocity.md).
 
 | Profile | Location | Layout |
 | --- | --- | --- |
@@ -45,9 +45,13 @@ Cron expressions use Quartz syntax, such as `0 0 3 * * ?` for 03:00 every day. `
 
 Cleanup and statistics scan loaded chunks in batches, by default up to 100 chunks per batch, with a 10-tick delay after each completed batch. Cleanup counts unloaded chunks as skipped. Statistics report collection failure if a chunk unloads or a task fails and retain the last complete cache.
 
+On Fabric and NeoForge, enabling a cleanup module with `cleanup.cleanWhenNoPlayers: true` keeps an empty server ticking so scheduled cleanup can run. Otherwise the server follows `pause-when-empty-seconds`; unfinished manual cleanup keeps ticking until it completes.
+
 Use `advanced.update.enabled` to control update checks; legacy `global.updateCheck: false` also disables them. The first check runs about 20 seconds after enabling, followed by checks every six hours. Versions use [SemVer](https://semver.org/spec/v2.0.0.html) precedence and accept a `v` prefix. Stable installations only receive notices for newer stable releases; prerelease installations can also receive newer prerelease notices. Failure messages are throttled. Updates are not downloaded or installed automatically.
 
 ## Cleanup rules
+
+On Fabric and NeoForge, use dimension IDs such as `minecraft:overworld` in world-specific rules. Vanilla entity and item names use forms such as `ZOMBIE` and `DIAMOND`. Modded types include their namespace, for example `EXAMPLE:CUSTOM_MOB`.
 
 `drop.mode` and `living.mode` accept `remove-matching` (remove matching candidates) or `keep-matching` (retain matching candidates). Explicit `mode` takes precedence over legacy `blacklistMode`. With an empty matcher list, `remove-matching` removes nothing, while `keep-matching` selects all unprotected candidates. Density cleanup does not remove entities when `entityLimits` is empty.
 
@@ -57,7 +61,7 @@ Use `advanced.update.enabled` to control update checks; legacy `global.updateChe
 
 ## Language and appearance
 
-On Paper/Folia, Fabric, and NeoForge, EClean uses each player's **Minecraft → Options → Language** setting for command replies, menus, cleanup announcements, and alerts. No client mod is required. Reopen existing menus after changing language. The console, non-player command sources, and players without a matching translation use `global.language` (default `zh_cn`).
+On backends, EClean uses each player's **Minecraft → Options → Language** setting for command replies, menus, cleanup announcements, and alerts. No client mod is required. Reopen existing menus after changing language. The console, non-player command sources, and players without a matching translation use `global.language` (default `zh_cn`).
 
 Bundled locales: Simplified Chinese `zh_cn`, Traditional Chinese `zh_tw`, English `en_us`, Japanese `ja_jp`, Korean `ko_kr`, German `de_de`, French `fr_fr`, Spanish `es_es`, Brazilian Portuguese `pt_br`, and Russian `ru_ru`. Other regions use the corresponding translation when available; for example, `zh_hk` uses Traditional Chinese, `es_mx` uses Spanish, and `en_gb` uses English.
 

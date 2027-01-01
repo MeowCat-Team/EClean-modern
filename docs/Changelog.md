@@ -7,6 +7,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.4.0-beta.2
+
+- **Universal Java 25 plugin**: `EClean-Modern-0.4.0-beta.2-universal.jar` replaces the separate Paper and Velocity JARs. Install the same file on Paper, Folia, and Purpur backends and on the Velocity proxy. Velocity only manages rules; cleanup still happens on the backends.
+- **Upgrading**: Stop each backend or proxy and remove its old EClean JAR before installing the replacement. Keep existing configuration and data. Fabric and NeoForge still use separate JARs for each Minecraft version.
+
 ## 0.4.0-beta.1
 
 - **Velocity configuration sync**: review, publish and roll back backend cleanup rules from the proxy, with allowlists, denylists and group overrides. Backends pull without requiring players online.

@@ -24,6 +24,7 @@ import zipfile
 USER_AGENT = "EClean-compatibility-audit/0.3.7 (https://github.com/MeowCat-Team/EClean-modern)"
 API = "https://fill.papermc.io/v3/projects/paper"
 VERSION = re.compile(r"\d+(?:\.\d+){1,2}")
+RELEASE_NUMBER = r"(?:0|[1-9][0-9]*)"
 FATAL = re.compile(
     r"Exception executing command|An unexpected error occurred (?:while )?trying to execute that command|"
     r"Error occurred while (?:enabling|disabling) EClean|"
@@ -38,6 +39,29 @@ ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 def checksum(path: Path) -> str:
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def project_version(root: Path) -> str:
+    gradle = (root / "build.gradle.kts").read_text(encoding="utf-8")
+    assignments = re.findall(r"(?m)^[ \t]*version[ \t]*=[ \t]*(.*)$", gradle)
+    if len(assignments) != 1:
+        raise ValueError("Expected exactly one version assignment in build.gradle.kts")
+    number = RELEASE_NUMBER
+    version = re.fullmatch(rf'"({number}\.{number}\.{number}(?:-beta\.{number})?)"[ \t]*(?://.*)?', assignments[0])
+    if version is None:
+        raise ValueError("Expected a literal version in MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-beta.N form")
+    return version.group(1)
+
+
+def universal_artifact(root: Path, version: str) -> Path:
+    return root / f"universal/build/libs/EClean-Modern-{version}-universal.jar"
+
+
+def resolve_plugin(root: Path, override: Path | None) -> Path:
+    plugin = (override if override is not None else universal_artifact(root, project_version(root))).resolve()
+    if not plugin.is_file() or not plugin.stat().st_size:
+        raise FileNotFoundError(f"Missing or empty plugin: {plugin}. Build :universal:build or pass --plugin.")
+    return plugin
 
 
 def api_json(url: str) -> object:
@@ -157,7 +181,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("minecraft", help="Exact released Minecraft version, for example 1.21.8 or 26.3")
     parser.add_argument("--build", type=int, help="Pin an official Paper build number")
-    parser.add_argument("--plugin", type=Path, help="Packaged shaded Paper plugin; defaults to the newest build artifact")
+    parser.add_argument("--plugin", type=Path, help="Plugin JAR for Paper; defaults to the universal JAR for the configured project version")
     parser.add_argument("--server-jar", type=Path, help="Existing official server JAR, still verified against API metadata")
     parser.add_argument("--expected-sha256", help="Optional independently pinned server SHA-256 for CI/audits")
     parser.add_argument("--java", default=shutil.which("java") or "java")
@@ -174,17 +198,14 @@ def main() -> None:
     if args.expected_sha256 and not re.fullmatch(r"[a-fA-F0-9]{64}", args.expected_sha256):
         parser.error("expected-sha256 must be a 64-digit hexadecimal checksum")
     root = Path(__file__).resolve().parents[2]
+    if not args.download_only:
+        try:
+            plugin = resolve_plugin(root, args.plugin)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
     server, metadata = resolve_server(args, root / ".local" / "paper-compatibility" / "servers")
     if args.download_only:
         return
-    if args.plugin is None:
-        candidates = list((root / "paper/build/libs").glob("EClean-Modern-*-paper.jar"))
-        if not candidates:
-            parser.error("No packaged Paper plugin found; build it or pass --plugin")
-        args.plugin = max(candidates, key=lambda path: path.stat().st_mtime)
-    plugin = args.plugin.resolve()
-    if not plugin.is_file():
-        parser.error(f"Plugin does not exist: {plugin}")
     run_dir = root / ".local" / "paper-smoke" / args.minecraft
     run_dir.mkdir(parents=True, exist_ok=True)
     for name in ("smoke-world", "smoke-world_nether", "smoke-world_the_end", "plugins"):

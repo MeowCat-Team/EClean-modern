@@ -2,23 +2,41 @@
 
 [English](README.md) | 简体中文
 
-面向 Paper / Folia 的实体清理插件，同时支持 Fabric 和 NeoForge 26.1.2 / 26.2 / 26.3 / 26.4 服务端，基于 [EClean](https://github.com/4o4E/EClean) 开发。支持定时清理、规则保护、清理预览、共享垃圾桶和可视化统计。开发主分支为 `architectury`。
+EClean Modern 为 Paper、Folia、Purpur、Fabric 和 NeoForge 子服提供定时清理、保护规则、清理预览、共享垃圾桶和统计。Velocity 代理可集中管理子服的清理规则。基于 [EClean](https://github.com/4o4E/EClean) 开发。
 
-[下载](https://github.com/MeowCat-Team/EClean-modern/releases/latest) · [更新日志](docs/Changelog-zh.md) · [English changelog](docs/Changelog.md)
+[GitHub 下载](https://github.com/MeowCat-Team/EClean-modern/releases) · [Modrinth](https://modrinth.com/plugin/ecl-modern) · [更新日志](docs/Changelog-zh.md)
 
 ## 安装
 
-1. 使用 **Paper 1.21.5–26.3 和 Java 25**，将插件 JAR 放入服务器的 `plugins/` 目录。具体测试构建、历史 Alpha 与 26.3 Beta 构建说明见 [Paper 兼容性文档](docs/Paper-zh.md)。
-2. 启动服务器生成配置，按需调整 `plugins/EClean-Modern/config/normal/config.yml`。
-3. 执行 `/eclean reload`，再用 `/eclean clean --preview` 确认清理范围。
+所有平台均需 **Java 25**，旧版 Minecraft 服务端也不例外。替换 EClean 前请完整关闭服务器或代理；只替换旧 JAR，保留配置目录。垃圾桶内容不跨重启保留。子服默认开启定时掉落物清理，建议先在测试服确认规则，再部署到生产服。
 
-垃圾桶内容不跨重启保留。更新插件时请完整停服后替换 JAR。
+### Paper / Folia / Purpur / Velocity
 
-Fabric 或 NeoForge 服务端请将匹配 **26.1.2、26.2、26.3 或 26.4** 的 EClean 放入 `mods/`。Fabric 还需对应的 Fabric API。26.3/26.4 的 NeoForge 加载器和 Paper 26.3/26.4 构建目前处于 Beta，具体固定构建见平台文档。配置生成于 `config/eclean/`，客户端无需安装模组。具体依赖、权限与安装方法见 [Fabric 使用说明](docs/Fabric-zh.md) 或 [NeoForge 使用说明](docs/NeoForge-zh.md)。
+四个平台使用同一个 `EClean-Modern-0.4.0-beta.2-universal.jar`，放入各自的 `plugins/`。Modrinth 可能按平台分开列出同一个文件。不要与旧版独立 Paper 或 Velocity JAR 一起安装，也不要重复安装通用 JAR。
+
+| 安装位置 | 启动后如何配置 |
+| --- | --- |
+| Paper / Folia / Purpur 子服 | 启动生成 `plugins/EClean-Modern/config/normal/config.yml`。修改后执行 `/eclean reload`，再用 `/eclean clean --preview` 确认清理范围。 |
+| Velocity 4.4.2 代理 | 启动后会生成 `plugins/eclean/config-sync/`，按[集中配置说明](docs/Velocity-zh.md)启用同步。代理只管理规则，实际清理在子服执行。 |
+
+[Paper 兼容清单](paper/compatibility.json)覆盖 Minecraft **1.21.5–26.4**，包含具体构建和发布渠道。其中 Paper 26.3 为 Beta 构建、26.4 为 Alpha 构建，生产服建议选 Stable。Purpur 已验证 **26.1.2 build 2592**。Paper 清单不代表 Folia、Purpur 有相同的版本范围；上线前请用实际部署的服务端构建确认能正常启动并预览清理。
+
+### Fabric / NeoForge
+
+使用与加载器及 Minecraft 版本完全匹配的独立 `EClean-Modern-*-fabric-mc*.jar` 或 `EClean-Modern-*-neoforge-mc*.jar`，放入服务端的 `mods/`，不要放到 `plugins/`。Fabric 需 **Fabric Loader 0.20.1 或更新版本**，并将对应的 Fabric API 也放入 `mods/`；NeoForge 需使用同一 Minecraft 版本线内达到表中最低要求的构建。
+
+| Minecraft | 最低 Fabric API | 最低 NeoForge |
+| --- | --- | --- |
+| 26.1.2 | `0.155.3+26.1.2` | `26.1.2.114` |
+| 26.2 | `0.161.0+26.2` | `26.2.0.88` |
+| 26.3 | `0.162.0+26.3` | `26.3.0.66-beta` |
+| 26.4 | `0.169.3+26.4` | `26.4.0.16-beta` |
+
+客户端无需安装 EClean。两种模组都不需要 Architectury API，Fabric 也无需 Fabric Language Kotlin。启动后编辑 `config/eclean/config/normal/config.yml`，执行 `/eclean reload` 和 `/eclean clean --preview`。
 
 ## 常用命令
 
-主命令为 `/eclean`，别名 `/ecl`；默认需要 OP 权限。
+子服主命令为 `/eclean`，别名 `/ecl`；默认需要 OP 权限。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -34,9 +52,5 @@ Fabric 或 NeoForge 服务端请将匹配 **26.1.2、26.2、26.3 或 26.4** 的 
 - [命令与菜单](docs/Commands-zh.md)：完整命令、回收操作和清理历史
 - [配置说明](docs/Configuration-zh.md)：预设、保护规则、调度和语言
 - [权限列表](docs/Permissions-zh.md)
-- [Paper 版本与兼容性验证](docs/Paper-zh.md)
-- [Fabric 安装与兼容性](docs/Fabric-zh.md)
-- [NeoForge 安装与兼容性](docs/NeoForge-zh.md)
 - [Velocity 集中配置](docs/Velocity-zh.md)：审核、下发及回滚各子服的清理规则
 - [PlaceholderAPI 占位符](docs/Placeholders-zh.md)
-- [构建与依赖更新](docs/Building-zh.md)

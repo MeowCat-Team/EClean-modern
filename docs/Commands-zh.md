@@ -38,6 +38,8 @@
 
 `top` 的参数位置固定为“类型 → 数量 → 世界”。指定世界时必须先写数量，例如 `/eclean top entity 10 123` 查询名为 `123` 的世界；不再靠参数能否解析为数字猜测世界。数量范围为 1–100。未知世界明确报错。`--preview` 可以放在 `clean` 之后的任意参数位置。
 
+Fabric 和 NeoForge 的世界参数使用维度标识，例如 `/eclean clean all minecraft:overworld --preview`。
+
 自动清理和 `/eclean clean ...`（包括指定世界与 `--preview`）均遵守对应功能的 `enabled`、`disabledWorlds` 和 `perWorld.worlds.<世界名>.enabled`，指定世界不会绕过这些限制。`--preview` 统计实际规则选中的对象，不更新上次清理计数、历史或倒计时，也不广播清理完成消息和密集区警报。
 
 `cleanup.cleanWhenNoPlayers: false` 仅限制无人在线时的自动清理；管理员仍可通过命令手动执行清理。

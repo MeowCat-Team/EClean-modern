@@ -2,11 +2,11 @@
 
 [Home](../README.md) · English | [简体中文](Velocity-zh.md)
 
-The Velocity companion reviews, publishes and serves configuration. **Cleanup still runs on the backends**; the proxy does not scan entities or execute remote commands. Install matching EClean builds on Paper/Folia, Fabric or NeoForge backends. The companion targets Velocity 4.4.2 and Java 25. Start with one or two noncritical backends on the allowlist while testing the beta.
+The proxy plugin reviews, publishes and serves configuration. **Cleanup still runs on the backends**; the proxy does not scan entities or execute remote commands. Use Velocity 4.4.2 and Java 25. Start with one or two noncritical backends on the allowlist while testing the beta.
 
 ## Install and enroll backends
 
-1. Run `./gradlew :velocity:build` and put `velocity/build/libs/EClean-Modern-*-velocity.jar` in Velocity's `plugins/` directory. Keep the platform-specific EClean JAR on each backend. Start Velocity once to generate templates under `plugins/eclean/config-sync/`.
+1. Install the [universal EClean JAR](../README.md#paper-folia-purpur-and-velocity) in Velocity's `plugins/` directory and the same JAR in each Paper, Folia, or Purpur backend's `plugins/` directory. Fabric and NeoForge backends use the matching mod JAR from the same release. Remove any older EClean JARs before restarting. Start Velocity once to generate templates under `plugins/eclean/config-sync/`.
 2. Generate a **different random token per backend**, with at least 32 URL-safe characters, and inject it through the environment of the proxy and that backend. Never put token values in YAML, command lines, logs or source control.
 3. Edit `plugins/eclean/config-sync/settings.yml` on Velocity. This example allows a proxy and backends on the same loopback network:
 
@@ -20,7 +20,7 @@ The Velocity companion reviews, publishes and serves configuration. **Cleanup st
    ```
 
    Keys are exact registered Velocity server names: lowercase letters, digits, periods, underscores or hyphens, starting with a letter or digit. Credentials are scoped to one backend. The listener is disabled initially. Across hosts, use HTTPS: bind to a private interface, allow only backends through the firewall, and configure `tls: { key-store: sync.p12, password-env: ECLEAN_SYNC_TLS_PASSWORD }`. The PKCS#12 store must have a private key and certificate chain. The HTTPS hostname must match the certificate and the backend JVM must trust the chain. Do not bypass certificate validation.
-4. Create `sync.yml` in each participating backend's EClean data directory (the plugin directory on Paper/Folia or `config/eclean/` on mods):
+4. Create `sync.yml` in each participating backend's EClean data directory (`plugins/EClean-Modern/` on Paper, Folia, and Purpur or `config/eclean/` on Fabric and NeoForge):
 
    ```yaml
    enabled: true

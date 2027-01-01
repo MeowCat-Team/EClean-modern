@@ -7,6 +7,11 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 并遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 版本规范。
 
+## 0.4.0-beta.2
+
+- **Java 25 通用插件**：`EClean-Modern-0.4.0-beta.2-universal.jar` 取代独立的 Paper 和 Velocity JAR。Paper、Folia、Purpur 子服与 Velocity 代理均安装同一个文件；代理只管理规则，实际清理仍在子服执行。
+- **升级**：先停止各子服或代理，移除旧的 EClean JAR，再安装新文件。保留现有配置和数据。Fabric 和 NeoForge 仍按 Minecraft 版本分别提供独立 JAR。
+
 ## 0.4.0-beta.1
 
 - **Velocity 集中配置**：在代理端预览、发布和回滚子服的清理规则，支持白名单、黑名单及分组覆盖。子服主动同步，不需要玩家在线。

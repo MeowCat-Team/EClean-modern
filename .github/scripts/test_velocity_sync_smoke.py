@@ -1,8 +1,11 @@
 """Fast offline tests for the real Velocity synchronization smoke harness."""
 
 from argparse import Namespace
+from contextlib import ExitStack
+from email.message import Message
 import hashlib
 import importlib.util
+from io import BytesIO
 import json
 from pathlib import Path
 import sys
@@ -10,12 +13,15 @@ import tempfile
 import tomllib
 import unittest
 from unittest.mock import patch
+from urllib.request import HTTPSHandler
+from urllib.response import addinfourl
 from zipfile import ZipFile
 
 
 spec = importlib.util.spec_from_file_location("velocity_sync_smoke", Path(__file__).with_name("velocity-sync-smoke.py"))
 smoke = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(smoke)
+FIXTURES = Path(__file__).resolve().parents[1] / "velocity-sync-fixtures.json"
 
 
 class VelocitySyncSmokeTest(unittest.TestCase):
@@ -28,17 +34,132 @@ class VelocitySyncSmokeTest(unittest.TestCase):
         name = "velocity-4.4.2-1.jar"
         payload = b"example pinned server"
         sha = hashlib.sha256(payload).hexdigest()
-        pin = {"filename": name, "sha256": sha, "size": len(payload),
+        pin = {"build": 1, "filename": name, "sha256": sha, "size": len(payload),
                "url": f"https://fill-data.papermc.io/v1/objects/{sha}/{name}"}
         server = self.root / name
         server.write_bytes(payload)
+        fixture = {"offline": True, "platform": "velocity", "version": "4.4.2"}
         with patch.object(smoke, "WORK", self.root / "unused"):
-            self.assertEqual(smoke.pinned_server(pin, self.root, offline=True), server)
+            self.assertEqual(smoke.pinned_server(pin, self.root, **fixture), server)
             with self.assertRaisesRegex(RuntimeError, "Invalid official server pin"):
-                smoke.pinned_server(dict(pin, url="https://example.invalid/server.jar"), self.root, offline=True)
+                smoke.pinned_server(dict(pin, url="https://example.invalid/server.jar"), self.root, **fixture)
             server.write_bytes(b"mismatching server")
             with self.assertRaisesRegex(RuntimeError, "Official server pin mismatch"):
-                smoke.pinned_server(pin, self.root, offline=True)
+                smoke.pinned_server(pin, self.root, **fixture)
+
+    def purpur_pin(self, payload):
+        return {
+            **smoke.read_json(FIXTURES)["purpur"]["26.1.2"],
+            "sha256": hashlib.sha256(payload).hexdigest(), "size": len(payload),
+        }
+
+    def test_manifest_pins_verified_purpur_build(self):
+        fixtures = smoke.read_json(FIXTURES)
+        self.assertEqual(fixtures["defaults"]["purpur"], "26.1.2")
+        self.assertEqual(fixtures["purpur"]["26.1.2"], {
+            "build": 2592,
+            "filename": "purpur-26.1.2-2592.jar",
+            "url": "https://api.purpurmc.org/v2/purpur/26.1.2/2592/download",
+            "sha256": "d88e3826a7f3ad3cb4b07be02fc732ba732bf1a1b113d96b605e9f8d1d119608",
+            "size": 55769351,
+        })
+
+    def test_purpur_pin_requires_exact_origin_and_numbered_path(self):
+        payload = b"example pinned Purpur fixture"
+        pin = self.purpur_pin(payload)
+        server = self.root / pin["filename"]
+        server.write_bytes(payload)
+        fixture = {"offline": True, "platform": "purpur", "version": "26.1.2"}
+        with patch.object(smoke, "WORK", self.root / "unused"):
+            self.assertEqual(smoke.pinned_server(pin, self.root, **fixture), server)
+            for variant in (
+                pin["url"].replace("https:", "http:"),
+                pin["url"].replace("api.purpurmc.org", "api.purpurmc.org.invalid"),
+                pin["url"].replace("/2592/", "/latest/"), pin["url"] + "?force=true",
+            ):
+                with self.subTest(url=variant), self.assertRaisesRegex(RuntimeError, "Invalid official server pin URL"):
+                    smoke.pinned_server(dict(pin, url=variant), self.root, **fixture)
+            with self.assertRaisesRegex(RuntimeError, "Invalid Purpur server size pin"):
+                smoke.pinned_server(dict(pin, size=True), self.root, **fixture)
+            with self.assertRaisesRegex(RuntimeError, "Official server pin mismatch"):
+                smoke.pinned_server(dict(pin, size=len(payload) + 1), self.root, **fixture)
+            server.write_bytes(b"x" * len(payload))
+            with self.assertRaisesRegex(RuntimeError, "Official server pin mismatch"):
+                smoke.pinned_server(pin, self.root, **fixture)
+
+    def test_purpur_direct_download_is_verified_and_redirects_are_not_followed(self):
+        payload = b"example pinned Purpur fixture"
+        pin = self.purpur_pin(payload)
+        work = self.root / "work"
+        destination = work / "servers" / pin["filename"]
+        fixture = {"offline": False, "platform": "purpur", "version": "26.1.2"}
+        for location in ("https://api.purpurmc.org/different-path", "https://other.invalid/release.jar", None):
+            with self.subTest(redirect=location), ExitStack() as resources:
+                requests = []
+
+                def respond(_handler, request):
+                    requests.append(request.full_url)
+                    headers = Message()
+                    if location and len(requests) == 1:
+                        headers["Location"] = location
+                        response = addinfourl(BytesIO(b""), headers, request.full_url, 302)
+                        response.msg = "Found"
+                    else:
+                        response = addinfourl(BytesIO(payload), headers, request.full_url, 200)
+                        response.msg = "OK"
+                    return resources.enter_context(response)
+
+                # Stub HTTPS transport, not the opener: urllib still processes redirect responses.
+                with patch.object(HTTPSHandler, "https_open", respond), patch.object(smoke, "WORK", work):
+                    if location:
+                        with self.assertRaisesRegex(RuntimeError, "Unexpected redirect"):
+                            smoke.pinned_server(pin, self.root, **fixture)
+                        self.assertFalse(destination.exists())
+                    else:
+                        self.assertEqual(smoke.pinned_server(pin, self.root, **fixture), destination)
+                        self.assertEqual(destination.read_bytes(), payload)
+                    self.assertEqual(requests, [pin["url"]])
+                    self.assertEqual(list(destination.parent.glob("*.part")), [])
+
+    def test_plugin_backends_stage_the_exact_same_release_bytes_as_the_proxy(self):
+        jar = self.root / "universal/build/libs/EClean-Modern-0.4.0-beta.2-universal.jar"
+        jar.parent.mkdir(parents=True)
+        with ZipFile(jar, "w") as archive:
+            archive.writestr("plugin.yml", "api-version: '26.1.2'\n")
+            archive.writestr("velocity-plugin.json", '{"id": "eclean"}')
+        expected = jar.read_bytes()
+        sha256 = hashlib.sha256(expected).hexdigest()
+        smoke.write(self.root / "build.gradle.kts", 'version = "0.4.0-beta.2"\n')
+        pinned_proxy = self.root / "velocity.jar"
+        with ZipFile(pinned_proxy, "w") as archive:
+            archive.writestr("default-velocity.toml", 'config-version = "2.9"')
+
+        class BeforeLaunch(Exception):
+            pass
+
+        for platform in ("paper", "folia", "purpur"):
+            with self.subTest(platform=platform):
+                pins = smoke.read_json(FIXTURES)
+                game = "26.1.2"
+                scratch = self.root / platform
+                args = Namespace(platform=platform, offline=True, gradle_user_home=self.root / "gradle")
+                report = {"checks": []}
+                with (
+                    patch.object(smoke, "ROOT", self.root),
+                    patch.object(smoke, "pinned_server", side_effect=[pinned_proxy, self.root / f"{platform}.jar"]),
+                    patch.object(smoke, "paperclip_bundle"),
+                    patch.object(smoke, "jar_command", return_value=["java"]),
+                    patch.object(smoke, "reserve_ports", return_value=(30001, 30002, 30003)),
+                    patch.object(smoke, "running", side_effect=BeforeLaunch) as launch,
+                ):
+                    with self.assertRaises(BeforeLaunch):
+                        smoke.exercise(args, pins, game, scratch, report)
+                launch.assert_called_once()
+                self.assertEqual(report["artifacts"], {jar.relative_to(self.root).as_posix(): sha256})
+                self.assertEqual(report["installed_plugin_sha256"], {"velocity": sha256, platform: sha256})
+                for role in ("proxy", platform):
+                    self.assertEqual((scratch / role / "plugins" / jar.name).read_bytes(), expected)
+                self.assertEqual(jar.read_bytes(), expected)
 
     def test_paperclip_reuses_only_verified_mojang_input(self):
         bundle = b"example Mojang bundle"

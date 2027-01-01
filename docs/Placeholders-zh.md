@@ -2,7 +2,7 @@
 
 [返回首页](../README-zh.md) · [English](Placeholders.md) | 简体中文
 
-安装 PlaceholderAPI，并启用 `advanced.papi.enabled` 后可使用以下占位符。
+Paper、Folia、Purpur 安装 PlaceholderAPI 并启用 `advanced.papi.enabled` 后可使用以下占位符。EClean 不在 Velocity、Fabric 或 NeoForge 上注册这些占位符。
 
 - `%eclean_before_next%` - `距离下一次清理的时间, 单位秒`
 - `%eclean_before_next_formatted%` - `距离下一次清理的时间, 格式化的时间`

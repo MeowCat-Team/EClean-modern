@@ -2,6 +2,7 @@
   "defaults": {
     "paper": "26.1.2",
     "folia": "26.1.2",
+    "purpur": "26.1.2",
     "fabric": "26.1.2",
     "neoforge": "26.1.2"
   },
@@ -26,6 +27,15 @@
       "filename": "folia-26.1.2-8.jar",
       "url": "https://fill-data.papermc.io/v1/objects/607afd1c3320008e1ffd2eaee6780ace4419d5f8c527b75e79f259be79ebf57b/folia-26.1.2-8.jar",
       "sha256": "607afd1c3320008e1ffd2eaee6780ace4419d5f8c527b75e79f259be79ebf57b"
+    }
+  },
+  "purpur": {
+    "26.1.2": {
+      "build": 2592,
+      "filename": "purpur-26.1.2-2592.jar",
+      "url": "https://api.purpurmc.org/v2/purpur/26.1.2/2592/download",
+      "sha256": "d88e3826a7f3ad3cb4b07be02fc732ba732bf1a1b113d96b605e9f8d1d119608",
+      "size": 55769351
     }
   }
 }

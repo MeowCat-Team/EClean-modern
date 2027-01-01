@@ -111,6 +111,18 @@ def paper_games() -> list[str]:
         raise RenameError("Paper compatibility manifest is missing or invalid") from None
 
 
+def purpur_games() -> set[str]:
+    """Purpur uses only the games with pinned real-server sync fixtures, not the Paper range."""
+    try:
+        fixtures = json.loads((Path(__file__).resolve().parents[1] / "velocity-sync-fixtures.json").read_text(encoding="utf-8"))
+        games = fixtures["purpur"]
+        if not isinstance(games, dict) or not games or any(not re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", game) for game in games):
+            raise ValueError("Invalid Purpur fixture versions")
+        return set(games)
+    except (OSError, ValueError, KeyError, TypeError):
+        raise RenameError("Purpur fixture manifest is missing or invalid") from None
+
+
 def build_plan(versions: Any, base: str) -> list[Rename]:
     validate_base(base)
     supported_paper = paper_games()
@@ -134,6 +146,8 @@ def build_plan(versions: Any, base: str) -> list[Rename]:
             selected.append((version, suffix))
         elif number.startswith(base + "+paper."):
             selected.append((version, "paper"))
+        elif number.startswith(base + "+purpur."):
+            selected.append((version, "purpur"))
         elif number.startswith(base + "+fabric."):
             selected.append((version, "fabric"))
         elif number.startswith(base + "+neoforge."):
@@ -171,8 +185,13 @@ def build_plan(versions: Any, base: str) -> list[Rename]:
             if ordered != supported_paper[first:last + 1]:
                 raise RenameError(f"Paper version {version_id} has gaps in its declared compatibility range")
             game = ordered[0] if len(ordered) == 1 else f"{ordered[0]}-{ordered[-1]}"
+        elif loader_set == {"purpur"}:
+            platform, label = "purpur", "Purpur"
+            if len(games) != 1 or games[0] not in purpur_games():
+                raise RenameError(f"Purpur version {version_id} must have one verified game version")
+            game = games[0]
         else:
-            raise RenameError(f"Version {version_id} is not exclusively Paper/Folia, Fabric, or NeoForge")
+            raise RenameError(f"Version {version_id} is not exclusively Paper/Folia, Purpur, Fabric, or NeoForge")
         target_number = f"{base}+{platform}.{game}"
         if suffix is not None and (suffix != platform or version["version_number"] != target_number):
             raise RenameError(f"Version {version_id} platform suffix does not match its loaders and game version")

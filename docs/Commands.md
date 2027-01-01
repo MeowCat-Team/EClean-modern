@@ -38,6 +38,8 @@ The main command is `/eclean`, with `/ecl` as an alias. Use `/eclean` if another
 
 `top` uses fixed positions: type, amount, then world. Specifying a world requires an amount, for example `/eclean top entity 10 123` for the world named `123`. Amounts must be between 1 and 100. Unknown worlds produce an error. `--preview` can appear anywhere after `clean`.
 
+On Fabric and NeoForge, use dimension IDs for world arguments, for example `/eclean clean all minecraft:overworld --preview`.
+
 Automatic cleanup and `/eclean clean ...`, including world-specific commands and previews, respect the relevant module's `enabled`, `disabledWorlds`, and `perWorld.worlds.<world>.enabled` settings. Specifying a world does not bypass these rules. Previews count selected entities without changing the last cleanup counts, history, or timers, and without broadcasting completion messages or density alerts.
 
 `cleanup.cleanWhenNoPlayers: false` only restricts automatic cleanup when nobody is online. Administrators can still run manual cleanup.

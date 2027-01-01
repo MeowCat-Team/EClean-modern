@@ -20,7 +20,8 @@ jobs:
       game-version: ${{ steps.version.outputs.game-version }}
       game-versions: ${{ steps.version.outputs.game-versions }}
       velocity-game-version: ${{ steps.version.outputs.velocity-game-version }}
-      paper-file: ${{ steps.assets.outputs.paper-file }}
+      universal-file: ${{ steps.assets.outputs.universal-file }}
+      universal-sha512: ${{ steps.assets.outputs.universal-sha512 }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -62,6 +63,11 @@ jobs:
           assert declared and declared.group(1) == data["minimum"], "Plugin api-version differs from the tested minimum"
           velocity_game_version = os.environ["VELOCITY_SMOKE_MINECRAFT"]
           assert velocity_game_version in names, "Velocity sync must use a pinned Minecraft version"
+          fixtures = json.loads(Path(".github/velocity-sync-fixtures.json").read_text(encoding="utf-8"))
+          for platform in ("paper", "folia", "purpur", "fabric", "neoforge"):
+              assert fixtures["defaults"][platform] == velocity_game_version, f"{platform} sync fixture and release versions differ"
+          for platform in ("paper", "folia", "purpur"):
+              assert velocity_game_version in fixtures[platform], f"Missing {platform} sync fixture"
 
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               output.write(f"version={version.group(1)}\n")
@@ -107,8 +113,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
 
-      - name: Build and test
-        run: ./gradlew build
+      - name: Build and test universal plugin and Minecraft 26.1.2 server mods
+        run: ./gradlew :common:check :paper:check :velocity:check :universal:build :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.1.2
 
       - name: Build and test Fabric and NeoForge 26.2
         run: ./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.2
@@ -217,12 +223,12 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
-      - name: Verify packaged Velocity configuration sync against all four real backends
-        timeout-minutes: 45
+      - name: Verify packaged Velocity configuration sync against all five real backends
+        timeout-minutes: 55
         shell: bash
         run: |
           failed=()
-          for platform in paper folia fabric neoforge; do
+          for platform in paper folia purpur fabric neoforge; do
             echo "::group::Velocity sync with $platform ($VELOCITY_SMOKE_MINECRAFT)"
             if ! python3 .github/scripts/velocity-sync-smoke.py "$platform" --minecraft "$VELOCITY_SMOKE_MINECRAFT"; then
               failed+=("$platform")
@@ -257,21 +263,20 @@ jobs:
           echo "--- release notes ---"
           cat release_notes.md
 
-      - name: Check all ten packaged release assets exist
+      - name: Check all nine packaged release assets exist
         id: assets
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           python3 - <<'PY'
+          import hashlib
           import os
-          import subprocess
           from pathlib import Path
 
           version = os.environ["RELEASE_VERSION"]
-          commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
-          paper = f"EClean-Modern-{commit}-{version}-paper.jar"
           jar = f"EClean-Modern-{version}"
-          files = [f"paper/build/libs/{paper}", f"velocity/build/libs/{jar}-velocity.jar"]
+          universal = f"{jar}-universal.jar"
+          files = [f"universal/build/libs/{universal}"]
           files.extend(
               f"{loader}/build/{minecraft}/libs/{jar}-{loader}-mc{minecraft}.jar"
               for loader in ("fabric", "neoforge")
@@ -280,8 +285,10 @@ jobs:
           missing = [path for path in files if not Path(path).is_file() or not Path(path).stat().st_size]
           if missing:
               raise SystemExit("Missing or empty release packages:\n" + "\n".join(missing))
+          with open(files[0], "rb") as artifact:
+              sha = hashlib.file_digest(artifact, "sha512").hexdigest()
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write(f"paper-file={paper}\n")
+              output.write(f"universal-file={universal}\nuniversal-sha512={sha}\n")
               output.write("files<<RELEASE_ASSETS\n" + "\n".join(files) + "\nRELEASE_ASSETS\n")
           PY
 
@@ -311,70 +318,57 @@ jobs:
           files: ${{ steps.assets.outputs.files }}
           fail_on_unmatched_files: true
 
-  publish-modrinth:
+  publish-modrinth-plugins:
     needs: release
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Paper / Folia, MC ${{ needs.release.outputs.game-version }}
+            suffix: paper.${{ needs.release.outputs.game-version }}
+            loaders: |
+              paper
+              folia
+            game-versions: ${{ needs.release.outputs.game-versions }}
+          # Keep Purpur and Velocity on the exact Minecraft version exercised by the sync gate.
+          - label: Purpur, MC ${{ needs.release.outputs.velocity-game-version }}
+            suffix: purpur.${{ needs.release.outputs.velocity-game-version }}
+            loaders: purpur
+            game-versions: ${{ needs.release.outputs.velocity-game-version }}
+          - label: Velocity
+            suffix: velocity
+            loaders: velocity
+            game-versions: ${{ needs.release.outputs.velocity-game-version }}
     steps:
-      - name: Download GitHub Release
+      - name: Download and verify universal GitHub Release artifact
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ needs.release.outputs.version }}
-          PAPER_FILE: ${{ needs.release.outputs.paper-file }}
+          UNIVERSAL_FILE: ${{ needs.release.outputs.universal-file }}
+          UNIVERSAL_SHA512: ${{ needs.release.outputs.universal-sha512 }}
         run: |
           gh release download "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" \
-            --pattern "$PAPER_FILE" --dir release
+            --pattern "$UNIVERSAL_FILE" --dir release
+          printf '%s  %s\n' "$UNIVERSAL_SHA512" "release/$UNIVERSAL_FILE" | sha512sum --check --strict
           gh release view "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" \
             --json body --jq .body > release_notes.md
 
-      - name: Publish to Modrinth
+      - name: Publish universal plugin to Modrinth
         uses: Kira-NT/mc-publish@52307b03863581dec6b652b83e597aec02ebb075 # v3.3
         with:
           modrinth-id: VW7EmMIj # ecl-modern
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          files: release/${{ needs.release.outputs.paper-file }}
-          modrinth-name: ${{ needs.release.outputs.version }} (Paper / Folia, MC ${{ needs.release.outputs.game-version }})
-          modrinth-version: ${{ needs.release.outputs.version }}+paper.${{ needs.release.outputs.game-version }}
+          files: release/${{ needs.release.outputs.universal-file }}
+          modrinth-name: ${{ needs.release.outputs.version }} (${{ matrix.label }})
+          modrinth-version: ${{ needs.release.outputs.version }}+${{ matrix.suffix }}
           version-type: ${{ needs.release.outputs.modrinth-version-type }}
           changelog-file: release_notes.md
-          loaders: |
-            paper
-            folia
+          loaders: ${{ matrix.loaders }}
           environment: server
-          game-versions: ${{ needs.release.outputs.game-versions }}
-          java: '25'
-
-  publish-modrinth-velocity:
-    needs: release
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Download Velocity release artifact
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ needs.release.outputs.version }}
-        run: |
-          gh release download "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" \
-            --pattern "EClean-Modern-$RELEASE_VERSION-velocity.jar" --dir release
-          gh release view "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" \
-            --json body --jq .body > release_notes.md
-
-      - name: Publish Velocity to Modrinth
-        uses: Kira-NT/mc-publish@52307b03863581dec6b652b83e597aec02ebb075 # v3.3
-        with:
-          modrinth-id: VW7EmMIj # ecl-modern
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          files: release/EClean-Modern-${{ needs.release.outputs.version }}-velocity.jar
-          modrinth-name: ${{ needs.release.outputs.version }} (Velocity)
-          modrinth-version: ${{ needs.release.outputs.version }}+velocity
-          version-type: ${{ needs.release.outputs.modrinth-version-type }}
-          changelog-file: release_notes.md
-          loaders: velocity
-          environment: server
-          # Modrinth expects a Minecraft version. Use only the version exercised by the sync gate.
-          game-versions: ${{ needs.release.outputs.velocity-game-version }}
+          game-versions: ${{ matrix.game-versions }}
           java: '25'
 
   publish-modrinth-mods:

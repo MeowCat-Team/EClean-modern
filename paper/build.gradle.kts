@@ -1,22 +1,10 @@
 plugins {
     kotlin("jvm")
     kotlin("plugin.serialization")
-    id("com.gradleup.shadow")
-    id("xyz.jpenilla.run-paper")
 }
 
 apply(from = rootProject.file("gradle/convention/eclean-common.gradle"))
 apply(from = rootProject.file("gradle/convention/eclean-paper.gradle"))
-
-val gitCommitHash: String = try {
-    ProcessBuilder("git", "rev-parse", "--short", "HEAD")
-        .directory(rootProject.projectDir)
-        .redirectErrorStream(true)
-        .start()
-        .inputStream.bufferedReader().use { it.readText().trim().ifEmpty { "unknown" } }
-} catch (_: Exception) {
-    "unknown"
-}
 
 dependencies {
     implementation(project(":common"))
@@ -40,24 +28,7 @@ dependencies {
 }
 
 tasks {
-    shadowJar {
-        val archiveName = "EClean-Modern-${gitCommitHash}-${project.version}-paper.jar"
-        archiveFileName.set(archiveName)
-
-        // Paper already provides Adventure at runtime.
-        exclude("net/kyori/**")
-        relocate("org.bstats", "org.meowcat.eclean.relocate.bstats")
-        relocate("kotlin", "org.meowcat.eclean.relocate.kotlin")
-        relocate("com.charleskorn.kaml", "org.meowcat.eclean.relocate.kaml")
-        relocate("org.yaml", "org.meowcat.eclean.relocate.snakeyaml")
-        exclude("META-INF/**")
-
-        doLast {
-            val archiveFile = archiveFile.get().asFile
-            println(archiveFile.parentFile.absolutePath)
-            println(archiveFile.absolutePath)
-        }
-    }
+    jar { archiveClassifier.set("internal") } // Runtime input for :universal, not a plugin download.
 
     processResources {
         filteringCharset = Charsets.UTF_8.name()
@@ -66,15 +37,5 @@ tasks {
         filesMatching("plugin.yml") {
             expand("version" to pluginVersion)
         }
-    }
-}
-
-runPaper {
-    folia.registerTask()
-}
-
-tasks {
-    runServer {
-        minecraftVersion("26.1.2")
     }
 }

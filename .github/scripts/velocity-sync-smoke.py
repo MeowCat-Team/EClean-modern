@@ -20,13 +20,13 @@ import threading
 import time
 import tomllib
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / ".local/velocity-sync-e2e"
-PLATFORMS = {"paper": "Paper", "folia": "Folia", "fabric": "Fabric", "neoforge": "NeoForge"}
+PLATFORMS = {"paper": "Paper", "folia": "Folia", "purpur": "Purpur", "fabric": "Fabric", "neoforge": "NeoForge"}
 MODS = ("fabric", "neoforge")
 MOD_GAMES = ("26.1.2", "26.2", "26.3", "26.4")
 TOKEN_ENV = "ECLEAN_VELOCITY_SMOKE_TOKEN"
@@ -46,11 +46,17 @@ FATAL = re.compile(
     r"VerifyError|UnsupportedClassVersionError|Failed to bind|FAILED TO BIND"
 )
 
-# Use the same production mod verifier as the standalone release compatibility smoke.
-mod_spec = importlib.util.spec_from_file_location("mod_smoke", Path(__file__).with_name("mod-smoke.py"))
-assert mod_spec is not None and mod_spec.loader is not None
-mod_smoke = importlib.util.module_from_spec(mod_spec)
-mod_spec.loader.exec_module(mod_smoke)
+def load_smoke(name: str):
+    spec = importlib.util.spec_from_file_location(f"{name}_smoke", Path(__file__).with_name(f"{name}-smoke.py"))
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# Reuse the release compatibility smokes' artifact selection and production mod verifier.
+paper_smoke = load_smoke("paper")
+mod_smoke = load_smoke("mod")
 
 
 def write(path: Path, text: str) -> None:
@@ -78,12 +84,28 @@ def reserve_ports() -> tuple[int, int, int]:
         return proxy, backend, pull
 
 
-def pinned_server(pin: dict, local_fallback: Path, offline: bool) -> Path:
+class NoServerRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        try:
+            fp.close()
+        finally:
+            raise RuntimeError("Unexpected redirect from pinned server download")
+
+
+def pinned_server(pin: dict, local_fallback: Path, offline: bool, *, platform: str, version: str) -> Path:
     name, sha, url = pin["filename"], pin["sha256"], pin["url"]
-    # Fill's content-addressed object URL and the expected filename must both match the checked-in pin.
-    require(re.fullmatch(r"[a-z][a-z0-9.\-]+\.jar", name) is not None and
+    build = pin["build"]
+    require(platform in {"paper", "folia", "purpur", "velocity"} and
+            re.fullmatch(r"[0-9]+(?:\.[0-9]+){1,2}", version) is not None and type(build) is int and build > 0 and
             re.fullmatch(r"[a-f0-9]{64}", sha) is not None and
-            url == f"https://fill-data.papermc.io/v1/objects/{sha}/{name}", "Invalid official server pin")
+            name == f"{platform}-{version}-{build}.jar", "Invalid official server pin")
+    if platform == "purpur":
+        # Purpur serves its numbered release directly, not via PaperMC's content-addressed Fill CDN.
+        expected_url = f"https://api.purpurmc.org/v2/purpur/{version}/{build}/download"
+        require(type(pin.get("size")) is int and pin["size"] > 0, "Invalid Purpur server size pin")
+    else:
+        expected_url = f"https://fill-data.papermc.io/v1/objects/{sha}/{name}"
+    require(url == expected_url, "Invalid official server pin URL")
     primary = WORK / "servers" / name
     candidates = (primary, WORK / "fixtures" / name, local_fallback / name)
     target = next((path for path in candidates if path.is_file()), None)
@@ -103,8 +125,7 @@ def pinned_server(pin: dict, local_fallback: Path, offline: bool) -> Path:
     with tempfile.NamedTemporaryFile(dir=primary.parent, suffix=".part", delete=False) as download:
         partial = Path(download.name)
         try:
-            with download, urlopen(request, timeout=120) as source:
-                require(urlsplit(source.geturl()).hostname == "fill-data.papermc.io", "Unexpected server download host")
+            with download, build_opener(NoServerRedirects()).open(request, timeout=120) as source:
                 shutil.copyfileobj(source, download)
             verify(partial)
             partial.replace(primary)
@@ -116,13 +137,9 @@ def pinned_server(pin: dict, local_fallback: Path, offline: bool) -> Path:
 def packaged_artifact(platform: str, game: str, version: str) -> Path:
     if platform in MODS:
         jar = ROOT / f"{platform}/build/{game}/libs/EClean-Modern-{version}-{platform}-mc{game}.jar"
-    elif platform == "velocity":
-        jar = ROOT / f"velocity/build/libs/EClean-Modern-{version}-velocity.jar"
     else:
-        # The shaded plugin is specific to the checked-out revision; never pick another commit's JAR by mtime.
-        commit = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True).strip()
-        jar = ROOT / f"paper/build/libs/EClean-Modern-{commit}-{version}-paper.jar"
-    require(jar.is_file(), f"Build the exact release artifact before running this smoke test: {jar}")
+        jar = paper_smoke.universal_artifact(ROOT, version)
+    require(jar.is_file() and jar.stat().st_size > 0, f"Build the exact release artifact before running this smoke test: {jar}")
     return jar
 
 
@@ -137,7 +154,7 @@ def paperclip_bundle(server: Path, backend: Path, game: str, gradle_cache: Path,
     require(re.fullmatch(r"[a-f0-9]{64}", sha) is not None and
             PurePosixPath(name).name == name and re.fullmatch(r"mojang_[\d.]+\.jar", name) is not None and
             urlsplit(url).scheme == "https", "Invalid Paperclip Mojang bundle metadata")
-    candidates = [ROOT / f".local/{platform}-smoke/{game}/cache" / name for platform in ("paper", "folia")]
+    candidates = [ROOT / f".local/{platform}-smoke/{game}/cache" / name for platform in ("paper", "folia", "purpur")]
     candidates.append(gradle_cache / f"caches/fabric-loom/{game}/minecraft-server.jar")
     for path in candidates:
         if path.is_file() and mod_smoke.digest(path) == sha:
@@ -417,7 +434,7 @@ def backend_ready(console: Console, platform: str, game: str, backend_port: int)
         console.wait(rf"EClean Modern enabled\. loader={loader}\b", 480)
         console.wait(rf"Starting minecraft server version {re.escape(game)}\s*$", 60)
     else:
-        console.wait(rf"(?:Loading|running) {PLATFORMS[platform]} (?:version )?{re.escape(game)}[-\s]", 240)
+        console.wait(rf"(?:Loading|running) {PLATFORMS[platform]} (?:version )?(?:\w+-)?{re.escape(game)}[-\s]", 240)
         console.wait(r"EClean Modern enabled\.", 240)
     console.wait(rf"Starting Minecraft server on /?127\.0\.0\.1:{backend_port}\b", 60)
     console.wait(r"Done \([\d.,]+s\)! For help", 120)
@@ -467,14 +484,19 @@ def exercise(args: argparse.Namespace, pins: dict, game: str, scratch: Path, rep
     proxy_dir, backend_dir = scratch / "proxy", scratch / platform
     credential = secrets.token_urlsafe(40)
     proxy_port, backend_port, sync_port = reserve_ports()
-    version = re.search(r'(?m)^\s*version = "([^"\r\n]+)"', (ROOT / "build.gradle.kts").read_text(encoding="utf-8")).group(1)
+    version = paper_smoke.project_version(ROOT)
     proxy_artifact = packaged_artifact("velocity", game, version)
     backend_artifact = packaged_artifact(platform, game, version)
-    hashes = {path: mod_smoke.digest(path) for path in (proxy_artifact, backend_artifact)}
+    hashes = {path: mod_smoke.digest(path) for path in {proxy_artifact, backend_artifact}}
     report["artifacts"] = {path.relative_to(ROOT).as_posix(): sha for path, sha in hashes.items()}
-    proxy_jar = pinned_server(pins["velocity"], ROOT / ".local/velocity-sync-smoke", args.offline)
-    report["servers"] = {"velocity": {key: pins["velocity"][key] for key in ("version", "build", "sha256")}}
+    velocity_pin = pins["velocity"]
+    proxy_jar = pinned_server(velocity_pin, ROOT / ".local/velocity-sync-smoke", args.offline,
+                              platform="velocity", version=velocity_pin["version"])
+    report["servers"] = {"velocity": {key: velocity_pin[key] for key in ("version", "build", "sha256")}}
     sync = setup_proxy(proxy_dir, proxy_jar, proxy_artifact, proxy_port, backend_port, sync_port)
+    proxy_sha = mod_smoke.digest(proxy_dir / "plugins" / proxy_artifact.name)
+    require(proxy_sha == hashes[proxy_artifact], "Installed proxy plugin differs from release artifact")
+    report["installed_plugin_sha256"] = {"velocity": proxy_sha}
     data = setup_backend(backend_dir, platform, backend_port, sync_port)
     editable, cache = data / "config/normal/config.yml", data / "sync-cache.json"
     checks = report["checks"]
@@ -484,15 +506,17 @@ def exercise(args: argparse.Namespace, pins: dict, game: str, scratch: Path, rep
         versions = tomllib.loads((ROOT / "gradle/libs.versions.toml").read_text(encoding="utf-8"))["versions"]
     else:
         pin = pins[platform][game]
-        backend_jar = pinned_server(pin, ROOT / f".local/{platform}-compatibility/servers", args.offline)
+        backend_jar = pinned_server(pin, ROOT / f".local/{platform}-compatibility/servers", args.offline,
+                                    platform=platform, version=game)
         report["servers"][platform] = {key: pin[key] for key in ("build", "sha256")}
         paperclip_bundle(backend_jar, backend_dir, game, gradle_home(args), args.offline)
         installed = backend_dir / "plugins" / backend_artifact.name
         shutil.copyfile(backend_artifact, installed)
-        require(mod_smoke.digest(installed) == hashes[backend_artifact], "Installed backend plugin differs from release artifact")
+        backend_sha = mod_smoke.digest(installed)
+        require(backend_sha == hashes[backend_artifact], "Installed backend plugin differs from release artifact")
+        require(proxy_sha == backend_sha, "Proxy and backend must use byte-for-byte identical universal plugins")
+        report["installed_plugin_sha256"][platform] = backend_sha
         backend_cmd = jar_command(backend_jar, "1024M", "-XX:ActiveProcessorCount=4") + ["--nogui"]
-    require(mod_smoke.digest(proxy_dir / "plugins" / proxy_artifact.name) == hashes[proxy_artifact],
-            "Installed proxy plugin differs from release artifact")
 
     def proxy_run(name: str):
         return running(proxy_cmd, proxy_dir, scratch / name, credential, "shutdown")

@@ -4,7 +4,7 @@
 
 ## 配置预设
 
-两套预设均支持完整配置字段，彼此不继承。切换 profile 会替换整套清理规则。下列路径相对于 `plugins/EClean-Modern/`。
+两套预设均支持完整配置字段，彼此不继承。切换 profile 会替换整套清理规则。下列路径相对于子服的 EClean 数据目录：Paper、Folia、Purpur 为 `plugins/EClean-Modern/`，Fabric、NeoForge 为 `config/eclean/`。Velocity 代理使用[独立的同步配置](Velocity-zh.md)。
 
 | 预设 | 配置位置 | 组织方式 |
 | --- | --- | --- |
@@ -47,9 +47,13 @@ Cron 使用 Quartz 格式，例如每天 03:00 为 `0 0 3 * * ?`；`null` 或空
 
 清理和统计按区块分批扫描，默认每批最多 100 个区块，上一批完成后等待 10 tick，再提交下一批。清理会跳过已卸载区块并在结果中计数；统计遇到区块卸载或任务失败会报告采集失败，保留已有完整缓存。
 
+Fabric 和 NeoForge 启用清理模块且设置 `cleanup.cleanWhenNoPlayers: true` 时，会让空服继续运行以执行定时清理。否则遵循 `pause-when-empty-seconds` 暂停设置；未完成的手动清理会先执行完毕。
+
 更新检查统一推荐使用 `advanced.update.enabled`；旧 `global.updateCheck: false` 仍会禁用检查。首次检查在启动/启用后约 20 秒，之后每 6 小时检查。版本按 [SemVer](https://semver.org/spec/v2.0.0.html) 比较，允许 `v` 前缀；正式版只提示更高的正式版本，预发布安装可提示更高的预发布版本。检查失败会节流提示，不自动下载或执行更新。
 
 ## 清理规则
+
+Fabric 和 NeoForge 的按世界配置使用 `minecraft:overworld` 等维度标识。原版实体与物品可写成 `ZOMBIE`、`DIAMOND`，模组类型需带命名空间，如 `EXAMPLE:CUSTOM_MOB`。
 
 `drop.mode` 和 `living.mode` 使用 `remove-matching`（只清匹配项）或 `keep-matching`（保留匹配项）。旧 `blacklistMode` 仍兼容，显式 `mode` 优先。空匹配列表配合 `remove-matching` 不清任何对象，配合 `keep-matching` 会选择所有未受保护对象。密度模块没有 `entityLimits` 时不会删除实体。
 
@@ -59,7 +63,7 @@ Cron 使用 Quartz 格式，例如每天 03:00 为 `0 0 3 * * ?`；`null` 或空
 
 ## 语言与界面
 
-Paper/Folia、Fabric 和 NeoForge 都按每位玩家的 **Minecraft → 选项 → 语言** 显示 EClean 的命令回复、菜单、清理公告和告警，无需安装客户端模组。切换语言后，已打开的菜单可关闭再打开。控制台、非玩家命令来源和没有可用翻译的玩家使用 `global.language`，默认 `zh_cn`。
+子服按每位玩家的 **Minecraft → 选项 → 语言** 显示 EClean 的命令回复、菜单、清理公告和告警，无需安装客户端模组。切换语言后，已打开的菜单可关闭再打开。控制台、非玩家命令来源和没有可用翻译的玩家使用 `global.language`，默认 `zh_cn`。
 
 内置语言：简体中文 `zh_cn`、繁體中文 `zh_tw`、英语 `en_us`、日语 `ja_jp`、韩语 `ko_kr`、德语 `de_de`、法语 `fr_fr`、西班牙语 `es_es`、巴西葡萄牙语 `pt_br`、俄语 `ru_ru`。同语言的其他地区设置会使用对应的内置翻译，例如 `zh_hk` 使用繁中，`es_mx` 使用西语，`en_gb` 使用英语。
 

@@ -2,7 +2,7 @@
 
 [Home](../README.md) · English | [简体中文](Placeholders-zh.md)
 
-Install PlaceholderAPI and enable `advanced.papi.enabled` to use these placeholders.
+On Paper, Folia, and Purpur, install PlaceholderAPI and enable `advanced.papi.enabled` to use these placeholders. EClean does not register them on Velocity, Fabric, or NeoForge.
 
 - `%eclean_before_next%`: seconds until the next cleanup.
 - `%eclean_before_next_formatted%`: formatted time until the next cleanup.

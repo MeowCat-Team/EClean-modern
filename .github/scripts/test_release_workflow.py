@@ -1,8 +1,10 @@
-"""Exercise the Python validation steps used by the manual Release workflow."""
+"""Exercise the validation and publication contracts of the manual Release workflow."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -11,6 +13,7 @@ import unittest
 
 
 WORKFLOW = Path(__file__).resolve().parents[1] / "workflows" / "release.yml"
+FIXTURES = WORKFLOW.parents[1] / "velocity-sync-fixtures.json"
 
 
 def python_step(step_id):
@@ -43,6 +46,9 @@ class ReleaseVersionTest(unittest.TestCase):
                 for version in ("26.1.2", "26.2")
             ],
         }), encoding="utf-8")
+        self.fixtures = self.root / ".github" / FIXTURES.name
+        self.fixtures.parent.mkdir()
+        self.fixtures.write_bytes(FIXTURES.read_bytes())
 
     def validate(self, declaration, minecraft="26.1.2"):
         (self.root / "build.gradle.kts").write_text(declaration, encoding="utf-8")
@@ -56,12 +62,13 @@ class ReleaseVersionTest(unittest.TestCase):
         )
 
     def test_beta_is_prerelease_and_not_latest(self):
-        result = self.validate('allprojects {\n    version = "0.4.0-beta.1"\n}\n')
+        result = self.validate('allprojects {\n    version = "0.4.0-beta.2"\n}\n')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.output.read_text(encoding="utf-8").splitlines()[:4], [
-            "version=0.4.0-beta.1", "prerelease=true", "make-latest=false", "modrinth-version-type=beta",
+        self.assertEqual(self.output.read_text(encoding="utf-8").splitlines(), [
+            "version=0.4.0-beta.2", "prerelease=true", "make-latest=false", "modrinth-version-type=beta",
+            "game-version=26.1.2-26.2", "game-versions<<PAPER_GAME_VERSIONS", "26.1.2", "26.2",
+            "PAPER_GAME_VERSIONS", "velocity-game-version=26.1.2",
         ])
-        self.assertIn("velocity-game-version=26.1.2\n", self.output.read_text(encoding="utf-8"))
 
     def test_stable_keeps_default_latest_behavior(self):
         result = self.validate('  version = "0.4.0" // stable\n')
@@ -93,54 +100,105 @@ class ReleaseVersionTest(unittest.TestCase):
         self.assertIn("Velocity sync must use a pinned Minecraft version", result.stderr)
         self.assertFalse(self.output.exists())
 
+    def test_rejects_purpur_fixture_that_does_not_verify_the_listed_game(self):
+        for default, error in (
+            ("26.2", "purpur sync fixture and release versions differ"),
+            (None, "Missing purpur sync fixture"),
+        ):
+            with self.subTest(default=default):
+                fixtures = json.loads(FIXTURES.read_text(encoding="utf-8"))
+                if default is None:
+                    del fixtures["purpur"]["26.1.2"]
+                else:
+                    fixtures["defaults"]["purpur"] = default
+                self.fixtures.write_text(json.dumps(fixtures), encoding="utf-8")
+                result = self.validate('version = "0.4.0-beta.2"\n')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(error, result.stderr)
+                self.assertFalse(self.output.exists())
+
 
 class ReleaseAssetsTest(unittest.TestCase):
-    def test_only_exact_ten_assets_are_accepted(self):
-        version = "0.4.0-beta.1"
-        paper_name = f"EClean-Modern-abc0123-{version}-paper.jar"
-        paper = f"paper/build/libs/{paper_name}"
-        velocity = f"velocity/build/libs/EClean-Modern-{version}-velocity.jar"
-        mods = [
-            f"{loader}/build/{minecraft}/libs/EClean-Modern-{version}-{loader}-mc{minecraft}.jar"
+    version = "0.4.0-beta.2"
+    universal_name = "EClean-Modern-0.4.0-beta.2-universal.jar"
+    universal = f"universal/build/libs/{universal_name}"
+    payload = b"packaged universal release bytes"
+
+    def setUp(self):
+        workspace = tempfile.TemporaryDirectory()
+        self.addCleanup(workspace.cleanup)
+        self.root = Path(workspace.name)
+        self.output = self.root / "github-output"
+        self.mods = [
+            f"{loader}/build/{minecraft}/libs/EClean-Modern-{self.version}-{loader}-mc{minecraft}.jar"
             for loader in ("fabric", "neoforge")
             for minecraft in ("26.1.2", "26.2", "26.3", "26.4")
         ]
-        assets = [paper, velocity, *mods]
-        stale_paper = paper.replace("abc0123", "bee0123")
-        checker = (
-            "from unittest.mock import patch\n"
-            "with patch('subprocess.check_output', return_value='abc0123\\n'):\n"
-            + textwrap.indent(python_step("assets"), "    ")
+        for path in self.mods:
+            self.write_jar(path)
+        # Neither previous releases nor separate platform JARs count as release assets.
+        self.write_jar(self.universal.replace("beta.2", "beta.1"))
+        self.write_jar(f"paper/build/libs/EClean-Modern-abc0123-{self.version}-paper.jar")
+        self.write_jar(f"velocity/build/libs/EClean-Modern-{self.version}-velocity.jar")
+
+    def write_jar(self, relative_path, payload=b"mock jar"):
+        path = self.root / relative_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(payload)
+
+    def validate(self):
+        return subprocess.run(
+            [sys.executable, "-c", python_step("assets")], cwd=self.root,
+            env={**os.environ, "GITHUB_OUTPUT": str(self.output), "RELEASE_VERSION": self.version},
+            capture_output=True, text=True, timeout=10,
         )
 
-        with tempfile.TemporaryDirectory() as workspace:
-            root = Path(workspace)
-            output = root / "github-output"
-            for path in [stale_paper, *assets[1:]]:
-                (root / path).parent.mkdir(parents=True, exist_ok=True)
-                (root / path).write_bytes(b"mock jar")
+    def test_rejects_missing_exact_universal_even_with_stale_jars(self):
+        result = self.validate()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(self.universal, result.stderr)
+        self.assertFalse(self.output.exists())
 
-            def validate():
-                return subprocess.run(
-                    [sys.executable, "-c", checker],
-                    cwd=root,
-                    env={**os.environ, "GITHUB_OUTPUT": str(output), "RELEASE_VERSION": version},
-                    capture_output=True,
-                    text=True,
-                    timeout=10,
-                )
+    def test_rejects_empty_universal_and_missing_mod(self):
+        self.write_jar(self.universal, b"")
+        (self.root / self.mods[-1]).unlink()
+        result = self.validate()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(self.universal, result.stderr)
+        self.assertIn(self.mods[-1], result.stderr)
+        self.assertFalse(self.output.exists())
 
-            result = validate()
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn(paper, result.stderr)
-            self.assertFalse(output.exists())
+    def test_outputs_only_nine_exact_assets_and_universal_checksum(self):
+        self.write_jar(self.universal, self.payload)
+        result = self.validate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.output.read_text(encoding="utf-8").splitlines(), [
+            f"universal-file={self.universal_name}", f"universal-sha512={hashlib.sha512(self.payload).hexdigest()}",
+            "files<<RELEASE_ASSETS", self.universal, *self.mods, "RELEASE_ASSETS",
+        ])
 
-            (root / paper).write_bytes(b"mock jar")
-            result = validate()
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(output.read_text(encoding="utf-8").splitlines(), [
-                f"paper-file={paper_name}", "files<<RELEASE_ASSETS", *assets, "RELEASE_ASSETS",
-            ])
+
+class ReleasePublicationTest(unittest.TestCase):
+    def test_plugin_publications_share_verified_asset_but_not_loader_metadata(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        job = workflow.split("\n  publish-modrinth-plugins:\n", 1)[1].split("\n  publish-modrinth-mods:\n", 1)[0]
+        rows = re.findall(r"(?m)^          - label: (.+)\n((?: {12}[^\n]+\n)+)", job)
+        game = "${{ needs.release.outputs.game-version }}"
+        games = "${{ needs.release.outputs.game-versions }}"
+        sync_game = "${{ needs.release.outputs.velocity-game-version }}"
+        self.assertEqual([(label, textwrap.dedent(fields).splitlines()) for label, fields in rows], [
+            (f"Paper / Folia, MC {game}", [f"suffix: paper.{game}", "loaders: |", "  paper", "  folia", f"game-versions: {games}"]),
+            (f"Purpur, MC {sync_game}", [f"suffix: purpur.{sync_game}", "loaders: purpur", f"game-versions: {sync_game}"]),
+            ("Velocity", ["suffix: velocity", "loaders: velocity", f"game-versions: {sync_game}"]),
+        ])
+        self.assertIn('gh release download "v$RELEASE_VERSION"', job)
+        self.assertIn('"$UNIVERSAL_SHA512" "release/$UNIVERSAL_FILE" | sha512sum --check --strict', job)
+        self.assertIn("files: release/${{ needs.release.outputs.universal-file }}", job)
+        self.assertIn("modrinth-name: ${{ needs.release.outputs.version }} (${{ matrix.label }})", job)
+        self.assertIn("modrinth-version: ${{ needs.release.outputs.version }}+${{ matrix.suffix }}", job)
+        self.assertIn("version-type: ${{ needs.release.outputs.modrinth-version-type }}", job)
+        self.assertIn("loaders: ${{ matrix.loaders }}", job)
+        self.assertIn("game-versions: ${{ matrix.game-versions }}", job)
 
 
 if __name__ == "__main__":

@@ -4,9 +4,9 @@
 
 插件为每个命令/操作注册了独立权限，均默认为 `op`；`eclean.admin` 为兼容旧版的综合管理权限，会授予以下全部能力，`eclean.trash` 仍等价于打开垃圾桶。
 
-Fabric 默认要求 OP 等级 2，原生权限标识将第一个点转换为冒号，如 `eclean:command.clean.all`、`eclean:admin`。安装与权限提供方行为见 [Fabric 文档](Fabric-zh.md)。
+Fabric 默认要求 OP 等级 2，原生权限标识将第一个点转换为冒号，如 `eclean:command.clean.all`、`eclean:admin`。兼容别名也按同样规则转换。
 
-NeoForge 将下列点分权限节点注册到原生 PermissionAPI。默认处理器支持 OP 等级 2，以及父节点、兼容别名和 `eclean.admin` 的授权；自定义权限处理器对当前能力返回的布尔值为最终结果，EClean 不会通过自身回退绕过 `false`。26.3 在 `config/neoforge-synced.toml` 设置 `permissionHandler`，26.1.2/26.2 则在 `<世界目录>/serverconfig/neoforge-server.toml` 设置。详见 [NeoForge 文档](NeoForge-zh.md)。
+NeoForge 将下列点分权限节点注册到原生 PermissionAPI。默认处理器支持 OP 等级 2，以及父节点、兼容别名和 `eclean.admin` 的授权；自定义权限处理器对当前能力返回的布尔值为最终结果，EClean 不会通过自身回退绕过 `false`。26.3/26.4 在 `config/neoforge-synced.toml` 设置 `permissionHandler`，26.1.2/26.2 则在 `<世界目录>/serverconfig/neoforge-server.toml` 设置。
 
 命令、菜单和补全使用一致的平台权限策略。在 Paper 和 Fabric 上，权限插件显式撤销某项能力（包括其父权限或兼容别名）时，拒绝优先于其他别名、父权限或 `eclean.admin` 的授权；未授权非 OP 玩家的默认拒绝不会阻止单独授予叶子权限。
 
@@ -42,3 +42,5 @@ NeoForge 将下列点分权限节点注册到原生 PermissionAPI。默认处理
 - `eclean.alerts` 接收插件自动提醒
 
 跨世界统计菜单同时需要 `eclean.command.stats.gui` 与 `eclean.command.stats.world`。菜单中的实体分布、区块详情和传送操作各自检查对应权限。
+
+Velocity 上的 `eclean.network.config` 允许使用[代理端配置命令](Velocity-zh.md#编辑范围并发布)。上述子服权限不会授予代理端权限。

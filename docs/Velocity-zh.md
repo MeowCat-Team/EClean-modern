@@ -2,11 +2,11 @@
 
 [返回首页](../README-zh.md) · [English](Velocity.md) | 简体中文
 
-Velocity 插件只审核、发布和分发配置。**清理仍由各子服执行**；代理不会扫描实体，也不会远程执行命令。支持装有同版 EClean 的 Paper/Folia、Fabric 和 NeoForge 后端。需要 Java 25，构建目标为 Velocity 4.4.2。Beta 建议先在白名单内选一两台非关键子服试用。
+Velocity 插件只审核、发布和分发配置。**清理仍由各子服执行**；代理不会扫描实体，也不会远程执行命令。请使用 Velocity 4.4.2 和 Java 25。Beta 建议先在白名单内选一两台非关键子服试用。
 
 ## 安装与注册
 
-1. 用 `./gradlew :velocity:build` 生成代理端 JAR，把 `velocity/build/libs/EClean-Modern-*-velocity.jar` 放入 Velocity 的 `plugins/`。各子服继续安装本平台的 EClean，不要把 Velocity JAR 放到子服。启动一次生成 `plugins/eclean/config-sync/` 模板。
+1. 将 [EClean 通用 JAR](../README-zh.md#安装)放入 Velocity 的 `plugins/`，Paper、Folia、Purpur 子服的 `plugins/` 也用同一份 JAR。Fabric 和 NeoForge 子服安装同一发行版中与加载器和游戏版本匹配的模组 JAR。重启前移除旧的 EClean JAR。启动 Velocity 后会生成 `plugins/eclean/config-sync/` 模板。
 2. 每个子服使用**不同的随机令牌**（至少 32 个 URL 安全字符），通过进程环境变量注入 Velocity 与对应子服。不要把令牌值写进配置、命令、日志或版本库。
 3. 编辑 Velocity 的 `plugins/eclean/config-sync/settings.yml`，下例为代理与子服在同一台机器、共享回环网络时的设置：
 
@@ -20,7 +20,7 @@ Velocity 插件只审核、发布和分发配置。**清理仍由各子服执行
    ```
 
    映射键必须与 Velocity 已注册的子服名称完全一致，使用小写字母、数字、点、下划线或连字符，以字母或数字起头。一个子服只能用自己的令牌。默认不监听。跨机器连接须使用 HTTPS：将监听地址限制在后端专用网络，防火墙仅放行子服，并在代理端配置 `tls: { key-store: sync.p12, password-env: ECLEAN_SYNC_TLS_PASSWORD }`。证书的主机名须匹配子服使用的 HTTPS 域名，且证书链受子服 JVM 信任；不要关闭证书验证。
-4. 在每个需要同步的子服的 EClean 数据目录（Paper/Folia 的插件目录，模组的 `config/eclean/`）创建 `sync.yml`：
+4. 在每个需要同步的子服的 EClean 数据目录（Paper、Folia、Purpur 为 `plugins/EClean-Modern/`，Fabric、NeoForge 为 `config/eclean/`）创建 `sync.yml`：
 
    ```yaml
    enabled: true
