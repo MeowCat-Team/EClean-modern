@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from runpy import run_path
 import shutil
 import subprocess
 import sys
@@ -185,16 +186,25 @@ class ReleaseVersionTest(unittest.TestCase):
         self.assertEqual([row["minecraft"] for row in json.loads(build["paper-matrix"])["include"]],
                          list(self.pins["paper"]))
 
-    def test_publication_uses_exact_distinct_loader_lists_and_tested_velocity_union(self):
+    def test_single_publication_uses_newline_lists_of_all_loaders_and_ordered_aggregate_games(self):
         result = self.validate()
         self.assertEqual(result.returncode, 0, result.stderr)
-        rows = json.loads(self.outputs()["publication-matrix"])["include"]
-        self.assertEqual([(row["label"], row["suffix"], row["loaders"], row["game-versions"].splitlines()) for row in rows], [
-            ("Paper", "paper", "paper", ["1.21.5", "1.21.6", "26.1.2", "26.4"]),
-            ("Folia", "folia", "folia", ["1.21.6", "26.1.2"]),
-            ("Purpur", "purpur", "purpur", ["26.1.2", "26.2", "26.4"]),
-            ("Velocity", "velocity", "velocity", ["1.21.5", "1.21.6", "26.1.2", "26.2", "26.4"]),
-        ])
+        outputs = self.outputs()
+        self.assertNotIn("publication-matrix", outputs)
+        self.assertEqual(json.loads(outputs["universal-publication"]), {
+            "loaders": "paper\nfolia\npurpur\nvelocity",
+            "game-versions": "1.21.5\n1.21.6\n26.1\n26.1.2\n26.2\n26.4",
+        })
+        self.assertNotIn("26.1", {row["minecraft"] for row in json.loads(outputs["sync-matrix"])["include"]})
+
+    def test_legacy_scoped_coverage_still_uses_exact_loader_routes_and_tested_velocity_union(self):
+        metadata = run_path(str(SCRIPTS / "plugin-compatibility.py"))["plugin_compatibility"](self.root)
+        self.assertEqual(metadata["scoped-publications"], {
+            "paper": {"label": "Paper", "game-versions": ["1.21.5", "1.21.6", "26.1.2", "26.4"]},
+            "folia": {"label": "Folia", "game-versions": ["1.21.6", "26.1.2"]},
+            "purpur": {"label": "Purpur", "game-versions": ["26.1.2", "26.2", "26.4"]},
+            "velocity": {"label": "Velocity", "game-versions": ["1.21.5", "1.21.6", "26.1.2", "26.2", "26.4"]},
+        })
 
 
 class ReleaseAssetsTest(unittest.TestCase):
@@ -296,18 +306,46 @@ class ReleasePublicationTest(unittest.TestCase):
         self.assertLess(release.index("sha512sum --check --strict"), release.index("git push origin"))
         self.assertIn("files: ${{ needs.prepare.outputs.files }}", release)
 
-    def test_plugin_publication_consumes_per_loader_metadata_and_verified_github_asset(self):
+    def test_plugin_publication_has_one_universal_upload_and_verified_github_asset(self):
+        prepare = "".join(workflow_job(WORKFLOW, "prepare"))
+        release = "".join(workflow_job(WORKFLOW, "release"))
         job = "".join(workflow_job(WORKFLOW, "publish-modrinth-plugins"))
+        self.assertIn("universal-publication: ${{ steps.version.outputs.universal-publication }}", prepare)
+        self.assertIn("universal-publication: ${{ needs.prepare.outputs.universal-publication }}", release)
+        self.assertIn("game-range: ${{ needs.prepare.outputs.game-range }}", release)
         self.assertIn("needs: release", job)
-        self.assertIn("matrix: ${{ fromJSON(needs.release.outputs.publication-matrix) }}", job)
+        self.assertNotIn("matrix:", job)
+        self.assertEqual(job.count("uses: Kira-NT/mc-publish@"), 1)
         self.assertIn('gh release download "v$RELEASE_VERSION"', job)
         self.assertIn('"$UNIVERSAL_SHA512" "release/$UNIVERSAL_FILE" | sha512sum --check --strict', job)
+        self.assertLess(job.index("sha512sum --check --strict"), job.index("uses: Kira-NT/mc-publish@"))
         self.assertIn("files: release/${{ needs.release.outputs.universal-file }}", job)
-        self.assertIn("modrinth-name: ${{ needs.release.outputs.version }} (${{ matrix.label }})", job)
-        self.assertIn("modrinth-version: ${{ needs.release.outputs.version }}+${{ matrix.suffix }}", job)
+        self.assertIn("modrinth-name: ${{ needs.release.outputs.version }} Universal · Minecraft ${{ needs.release.outputs.game-range }}", job)
+        self.assertIn("modrinth-version: ${{ needs.release.outputs.version }}+universal", job)
         self.assertIn("version-type: ${{ needs.release.outputs.modrinth-version-type }}", job)
-        self.assertIn("loaders: ${{ matrix.loaders }}", job)
-        self.assertIn("game-versions: ${{ matrix.game-versions }}", job)
+        self.assertIn("modrinth-unfeature-mode: none", job)
+        self.assertIn("loaders: ${{ fromJSON(needs.release.outputs.universal-publication).loaders }}", job)
+        self.assertIn("game-versions: ${{ fromJSON(needs.release.outputs.universal-publication).game-versions }}", job)
+
+    def test_production_manifest_keeps_all_30_official_routes_and_13_aggregate_tags(self):
+        metadata = run_path(str(SCRIPTS / "plugin-compatibility.py"))["plugin_compatibility"](WORKFLOW.parents[2])
+        fixtures = json.loads(FIXTURES.read_text(encoding="utf-8"))
+        routes = metadata["sync"]["include"]
+        self.assertEqual(len(routes), 30)
+        self.assertEqual({(row["backend"], row["minecraft"]) for row in routes}, {
+            (backend, game) for backend in ("paper", "folia", "purpur") for game in fixtures[backend]
+        })
+        self.assertEqual(len(metadata["universal-publication"]["game-versions"]), 13)
+        self.assertEqual(metadata["universal-publication"]["game-versions"], fixtures["games"])
+
+    def test_mod_publication_still_includes_eight_independent_outputs(self):
+        job = "".join(workflow_job(WORKFLOW, "publish-modrinth-mods"))
+        for loader in ("fabric", "neoforge"):
+            self.assertEqual(job.count(f"- loader: {loader}"), 4)
+        for game in ("26.1.2", "26.2", "26.3", "26.4"):
+            self.assertEqual(job.count(f"minecraft: '{game}'"), 2)
+        self.assertIn("modrinth-version: ${{ needs.release.outputs.version }}+${{ matrix.loader }}.${{ matrix.minecraft }}", job)
+        self.assertIn("modrinth-unfeature-mode: none", job)
 
 
 if __name__ == "__main__":

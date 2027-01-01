@@ -17,7 +17,7 @@ jobs:
       make-latest: ${{ steps.version.outputs.make-latest }}
       modrinth-version-type: ${{ steps.version.outputs.modrinth-version-type }}
       sync-matrix: ${{ steps.version.outputs.sync-matrix }}
-      publication-matrix: ${{ steps.version.outputs.publication-matrix }}
+      universal-publication: ${{ steps.version.outputs.universal-publication }}
       artifact-attempt: ${{ github.run_attempt }}
       universal-file: ${{ steps.assets.outputs.universal-file }}
       universal-sha512: ${{ steps.assets.outputs.universal-sha512 }}
@@ -48,6 +48,8 @@ jobs:
           prerelease = bool(version.group(2))
 
           metadata = run_path(".github/scripts/plugin-compatibility.py")["plugin_compatibility"](Path("."))
+          # mc-publish parses explicit lists as one item per line.
+          publication = {key: "\n".join(values) for key, values in metadata["universal-publication"].items()}
 
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"version={version.group(1)}\n")
@@ -55,7 +57,7 @@ jobs:
               output.write(f"make-latest={'false' if prerelease else ''}\n")
               output.write(f"modrinth-version-type={'beta' if prerelease else 'release'}\n")
               output.write("sync-matrix=" + json.dumps(metadata["sync"], separators=(",", ":")) + "\n")
-              output.write("publication-matrix=" + json.dumps(metadata["publications"], separators=(",", ":")) + "\n")
+              output.write("universal-publication=" + json.dumps(publication, separators=(",", ":")) + "\n")
               output.write(f"mod-sync-minecraft={metadata['mod-sync-minecraft']}\n")
               output.write(f"game-range={metadata['game-range']}\n")
           print(f"Release version: {version.group(1)}")
@@ -332,8 +334,9 @@ jobs:
       contents: write
     outputs:
       version: ${{ needs.prepare.outputs.version }}
+      game-range: ${{ needs.prepare.outputs.game-range }}
       modrinth-version-type: ${{ needs.prepare.outputs.modrinth-version-type }}
-      publication-matrix: ${{ needs.prepare.outputs.publication-matrix }}
+      universal-publication: ${{ needs.prepare.outputs.universal-publication }}
       universal-file: ${{ needs.prepare.outputs.universal-file }}
       universal-sha512: ${{ needs.prepare.outputs.universal-sha512 }}
     steps:
@@ -396,9 +399,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.release.outputs.publication-matrix) }}
     steps:
       - name: Download and verify universal GitHub Release artifact
         env:
@@ -418,14 +418,15 @@ jobs:
         with:
           modrinth-id: VW7EmMIj # ecl-modern
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          modrinth-unfeature-mode: none # Leave previous releases untouched.
           files: release/${{ needs.release.outputs.universal-file }}
-          modrinth-name: ${{ needs.release.outputs.version }} (${{ matrix.label }})
-          modrinth-version: ${{ needs.release.outputs.version }}+${{ matrix.suffix }}
+          modrinth-name: ${{ needs.release.outputs.version }} Universal · Minecraft ${{ needs.release.outputs.game-range }}
+          modrinth-version: ${{ needs.release.outputs.version }}+universal
           version-type: ${{ needs.release.outputs.modrinth-version-type }}
           changelog-file: release_notes.md
-          loaders: ${{ matrix.loaders }}
+          loaders: ${{ fromJSON(needs.release.outputs.universal-publication).loaders }}
           environment: server
-          game-versions: ${{ matrix.game-versions }}
+          game-versions: ${{ fromJSON(needs.release.outputs.universal-publication).game-versions }}
           java: '25'
 
   publish-modrinth-mods:
@@ -499,6 +500,7 @@ jobs:
         with:
           modrinth-id: VW7EmMIj # ecl-modern
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          modrinth-unfeature-mode: none # Leave previous releases untouched.
           files: release/EClean-Modern-${{ needs.release.outputs.version }}-${{ matrix.loader }}-mc${{ matrix.minecraft }}.jar
           modrinth-name: ${{ needs.release.outputs.version }} (${{ matrix.label }}, MC ${{ matrix.minecraft }})
           modrinth-version: ${{ needs.release.outputs.version }}+${{ matrix.loader }}.${{ matrix.minecraft }}

@@ -12,14 +12,14 @@ EClean Modern provides scheduled entity cleanup, protection rules, cleanup previ
 
 ### Paper, Folia, Purpur, and Velocity
 
-Use the same `EClean-Modern-<version>-universal.jar` in each server or proxy's `plugins/` directory. Modrinth lists the same file under separate platform entries. Do not install it alongside an older standalone Paper or Velocity JAR or a second copy of the universal JAR.
+All four platforms share a single **Universal** download on Modrinth. Use the same `EClean-Modern-<version>-universal.jar` in each server or proxy's `plugins/` directory. Do not install it alongside an older standalone Paper or Velocity JAR.
 
 | Where | What to do after installation |
 | --- | --- |
 | Paper / Folia / Purpur backend | Start the server to generate `plugins/EClean-Modern/config/normal/config.yml`. Edit it, run `/eclean reload`, then check the cleanup scope with `/eclean clean --preview`. |
 | Velocity 4.4.2 proxy | Start the proxy to generate `plugins/eclean/config-sync/`, then follow [the sync setup](docs/Velocity.md). Velocity only manages rules; the backends perform cleanup. |
 
-The [Universal JAR compatibility matrix](.github/velocity-sync-fixtures.json) covers the official builds available for each platform from Minecraft **1.21.5 through 26.4**. Versions without official server builds are not advertised as compatible:
+The Universal download covers Minecraft **1.21.5 through 26.4**. Official server build availability varies by platform; see the [tested builds](.github/velocity-sync-fixtures.json):
 
 | Platform | Versions without an official build in this range |
 | --- | --- |
@@ -27,7 +27,7 @@ The [Universal JAR compatibility matrix](.github/velocity-sync-fixtures.json) co
 | Folia | 1.21.7, 1.21.9, 1.21.10, 26.1, 26.1.1, 26.4 |
 | Purpur | 26.1, 26.1.1 |
 
-Velocity 4.4.2 is checked with native server-list pings, backend status forwarding, and EClean configuration sync. These checks do not log in with a Minecraft client. Modrinth lists exact game versions separately per platform, but the download is the same Universal JAR. Some pinned server builds are Alpha, Beta, or experimental. Prefer a stable build in production and preview cleanup on your server before deploying.
+Velocity 4.4.2 is checked with native server-list pings, backend status forwarding, and EClean configuration sync. These checks do not log in with a Minecraft client. Some pinned server builds are Alpha, Beta, or experimental. Prefer a stable build in production and preview cleanup on your server before deploying.
 
 ### Fabric and NeoForge
 

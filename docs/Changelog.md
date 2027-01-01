@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Install the same Java 25 plugin JAR on Paper, Folia, and Purpur backends and on Velocity 4.4.2. All 30 available official server combinations passed live status forwarding and configuration sync checks.
 - Official builds are unavailable for Paper `26.1`; Folia `1.21.7`, `1.21.9`, `1.21.10`, `26.1`, `26.1.1`, and `26.4`; and Purpur `26.1` and `26.1.1`. Velocity forwards server-list status from vanilla `26.1`, but there is no official `26.1` backend build that can load EClean.
-- Modrinth lists exact game versions per platform; the Universal JAR is identical across those listings. Fabric and NeoForge still use separate JARs per Minecraft version.
+- Modrinth has one Universal download for the overall `1.21.5–26.4` range. See the platform build exceptions above. Fabric and NeoForge still use separate JARs per Minecraft version.
 
 ## 0.4.0-beta.2
 

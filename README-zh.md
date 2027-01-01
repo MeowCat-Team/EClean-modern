@@ -12,14 +12,14 @@ EClean Modern 为 Paper、Folia、Purpur、Fabric 和 NeoForge 子服提供定�
 
 ### Paper / Folia / Purpur / Velocity
 
-四个平台使用同一个 `EClean-Modern-<版本>-universal.jar`，放入各自的 `plugins/`。Modrinth 按平台列出同一个文件。不要与旧版独立 Paper 或 Velocity JAR 一起安装，也不要重复安装通用 JAR。
+四个平台在 Modrinth 上共用一个 **Universal** 下载条目。把同一个 `EClean-Modern-<版本>-universal.jar` 放入各自的 `plugins/`，不要与旧版独立 Paper 或 Velocity JAR 一起安装。
 
 | 安装位置 | 启动后如何配置 |
 | --- | --- |
 | Paper / Folia / Purpur 子服 | 启动生成 `plugins/EClean-Modern/config/normal/config.yml`。修改后执行 `/eclean reload`，再用 `/eclean clean --preview` 确认清理范围。 |
 | Velocity 4.4.2 代理 | 启动后会生成 `plugins/eclean/config-sync/`，按[集中配置说明](docs/Velocity-zh.md)启用同步。代理只管理规则，实际清理在子服执行。 |
 
-Universal JAR 的[兼容测试清单](.github/velocity-sync-fixtures.json)覆盖 Minecraft **1.21.5–26.4** 区间内各平台可取得的官方构建。没有官方服务端构建的组合不标为兼容：
+Universal JAR 的下载条目标注 Minecraft **1.21.5–26.4**。各平台在这个区间内实际发布的构建不同，具体见[兼容测试清单](.github/velocity-sync-fixtures.json)：
 
 | 平台 | 该区间内没有官方构建的版本 |
 | --- | --- |
@@ -27,7 +27,7 @@ Universal JAR 的[兼容测试清单](.github/velocity-sync-fixtures.json)覆盖
 | Folia | 1.21.7、1.21.9、1.21.10、26.1、26.1.1、26.4 |
 | Purpur | 26.1、26.1.1 |
 
-测试在 Velocity 4.4.2 上逐个验证原生服务器列表 Ping、向后端转发状态和 EClean 配置同步；不等同于使用 Minecraft 客户端登录游玩。Modrinth 按平台分别列出适用游戏版本，下载的是同一份 Universal JAR。部分测试构建是 Alpha、Beta 或实验版，生产服建议选稳定构建，并先在自己的服务端预览清理范围。
+测试在 Velocity 4.4.2 上逐个验证原生服务器列表 Ping、向后端转发状态和 EClean 配置同步；不等同于使用 Minecraft 客户端登录游玩。部分测试构建是 Alpha、Beta 或实验版，生产服建议选稳定构建，并先在自己的服务端预览清理范围。
 
 ### Fabric / NeoForge
 

@@ -126,13 +126,11 @@ def purpur_games() -> set[str]:
         raise RenameError("Purpur fixture manifest is missing or invalid") from None
 
 
-def scoped_publications() -> dict[str, tuple[str, set[str]]]:
-    """Use the exact same tested game sets as the release publication matrix."""
+def plugin_publications() -> dict[str, Any]:
+    """Use the shared aggregate tags and independent scoped route coverage."""
     script = Path(__file__).resolve().with_name("plugin-compatibility.py")
     try:
-        metadata = run_path(str(script))["plugin_compatibility"](script.parents[2])
-        return {row["suffix"]: (row["label"], set(row["game-versions"].splitlines()))
-                for row in metadata["publications"]["include"]}
+        return run_path(str(script))["plugin_compatibility"](script.parents[2])
     except (OSError, ValueError, KeyError, TypeError, SystemExit):
         raise RenameError("Plugin publication compatibility manifests are missing or invalid") from None
 
@@ -161,8 +159,17 @@ def build_plan(versions: Any, base: str) -> list[Rename]:
             suffix, dotted, _ = number[len(base) + 1:].partition(".")
             if not dotted and suffix in SCOPED_PLATFORMS:
                 selected.append((version, suffix, True))
+            elif not dotted and suffix == "universal":
+                selected.append((version, suffix, False))
             elif dotted and suffix in LEGACY_SUFFIXES:
                 selected.append((version, suffix, False))
+
+    has_universal = any(suffix == "universal" for _, suffix, _ in selected)
+    if has_universal and (base in numbers or any(
+        number.startswith(base + "+") and number[len(base) + 1:].partition(".")[0] in SCOPED_PLATFORMS
+        for number in numbers
+    )):
+        raise RenameError("Universal and legacy plugin versions coexist for this release; resolve that explicitly first")
 
     # +velocity predates the scoped publication scheme. Leave it untouched when
     # its release group uses the historical backend format, even if its games
@@ -173,7 +180,8 @@ def build_plan(versions: Any, base: str) -> list[Rename]:
     if not selected:
         raise RenameError(f"No existing versions match base_version {base}; nothing was modified")
 
-    publications = scoped_publications() if any(scoped for _, _, scoped in selected) else {}
+    metadata = plugin_publications() if has_universal or any(scoped for _, _, scoped in selected) else {}
+    publications = metadata.get("scoped-publications", {})
     plan: list[Rename] = []
     destinations: set[str] = set()
     for version, suffix, scoped in selected:
@@ -189,13 +197,28 @@ def build_plan(versions: Any, base: str) -> list[Rename]:
         loader_set = set(loaders)
         if len(loader_set) != len(loaders):
             raise RenameError(f"Version {version_id} has duplicate loaders")
-        if scoped:
+        if suffix == "universal":
+            universal = metadata["universal-publication"]
+            if loader_set != set(universal["loaders"]):
+                raise RenameError(f"Universal version {version_id} must have exactly the Paper, Folia, Purpur, and Velocity loaders")
+            aggregate = universal["game-versions"]
+            game_set = set(games)
+            ordered = [game for game in aggregate if game in game_set]
+            if len(ordered) != len(games):
+                raise RenameError(f"Universal version {version_id} contains unsupported aggregate game versions")
+            first, last = aggregate.index(ordered[0]), aggregate.index(ordered[-1])
+            if ordered != aggregate[first:last + 1]:
+                raise RenameError(f"Universal version {version_id} has gaps in its aggregate game range")
+            # Older Universal ranges remain canonical if the aggregate expands later.
+            game_range = ordered[0] if first == last else f"{ordered[0]}–{ordered[-1]}"
+            target_name, target_number = f"{base} Universal · Minecraft {game_range}", version["version_number"]
+        elif scoped:
             if suffix is None or loader_set != {suffix}:
                 raise RenameError(f"Version {version_id} platform suffix does not match its loaders")
             if suffix not in publications:
                 raise RenameError(f"Version {version_id} platform is missing from the publication compatibility manifests")
-            label, supported_games = publications[suffix]
-            if not set(games) <= supported_games:
+            label = publications[suffix]["label"]
+            if not set(games) <= set(publications[suffix]["game-versions"]):
                 raise RenameError(f"{label} version {version_id} contains unverified game versions")
             target_name, target_number = f"{base} ({label})", version["version_number"]
         else:

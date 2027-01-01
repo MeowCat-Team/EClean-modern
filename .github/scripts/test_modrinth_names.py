@@ -14,6 +14,10 @@ RenameError = names["RenameError"]
 
 
 class ModrinthNamingTest(unittest.TestCase):
+    universal_loaders = ["paper", "folia", "purpur", "velocity"]
+    universal_games = ["1.21.5", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11",
+                       "26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4"]
+
     def listing(self, version_id, version_number, loaders, game_versions, *, name="Legacy title"):
         return {
             "project_id": names["PROJECT_ID"], "id": version_id, "name": name,
@@ -142,6 +146,65 @@ class ModrinthNamingTest(unittest.TestCase):
                     for version_id in ("one", "two")]
         with self.assertRaisesRegex(RenameError, "collides"):
             build_plan(listings, base)
+
+    def test_canonical_universal_with_mod_siblings_is_a_no_op(self):
+        base = "0.4.0-beta.3"
+        name = f"{base} Universal · Minecraft 1.21.5–26.4"
+        number = f"{base}+universal"
+        listings = [self.listing("universal", number, self.universal_loaders[::-1],
+                                 self.universal_games[::-1], name=name)]
+        for loader, label in (("fabric", "Fabric"), ("neoforge", "NeoForge")):
+            listings.append(self.listing(loader, f"{base}+{loader}.26.2", [loader], ["26.2"],
+                                         name=f"{base} ({label}, MC 26.2)"))
+        snapshot = deepcopy(listings)
+
+        class NoPatchClient:
+            def versions(self):
+                return listings
+
+            def version(self, version_id):
+                return next(item for item in listings if item["id"] == version_id)
+
+        with redirect_stdout(StringIO()):
+            plan = names["execute"](NoPatchClient(), base, apply=True)
+        self.assertEqual(listings, snapshot)
+        self.assertTrue(all(not rename.changed for rename in plan))
+        self.assertEqual(plan[-1].payload(), {"name": name, "version_number": number})
+
+    def test_universal_requires_exact_loaders_and_contiguous_supported_aggregate_games(self):
+        base = "0.4.0-beta.3"
+        for loaders, games, reason in (
+            (self.universal_loaders[:-1], self.universal_games, "must have exactly"),
+            (self.universal_loaders + ["fabric"], self.universal_games, "must have exactly"),
+            (self.universal_loaders + ["paper"], self.universal_games, "duplicate loaders"),
+            (self.universal_loaders, self.universal_games + ["26.5"], "unsupported aggregate game versions"),
+            (self.universal_loaders, [game for game in self.universal_games if game != "26.1"], "gaps"),
+        ):
+            with self.subTest(loaders=loaders, games=games):
+                listing = self.listing("universal", f"{base}+universal", loaders, games)
+                with self.assertRaisesRegex(RenameError, reason):
+                    build_plan([listing], base)
+
+    def test_universal_historical_range_stays_canonical_when_current_aggregate_is_wider(self):
+        base = "0.4.0-beta.3"
+        name = f"{base} Universal · Minecraft 1.21.5–26.3"
+        listing = self.listing("universal", f"{base}+universal", self.universal_loaders,
+                               self.universal_games[:-1], name=name)
+        [rename] = build_plan([listing], base)
+        self.assertFalse(rename.changed)
+
+    def test_universal_rejects_other_plugin_layouts_for_the_same_release(self):
+        base = "0.4.0-beta.3"
+        universal = self.listing("universal", f"{base}+universal", self.universal_loaders, self.universal_games)
+        for suffix, loaders in (("", ["paper", "folia"]), ("+paper.26.1.2", ["paper"]),
+                                ("+folia", ["folia"]), ("+folia.26.1.2", ["folia"]),
+                                ("+velocity", ["velocity"])):
+            with self.subTest(suffix=suffix):
+                old = self.listing("legacy", base + suffix, loaders, ["26.1.2"])
+                with self.assertRaisesRegex(RenameError, "Universal and legacy plugin versions coexist"):
+                    build_plan([universal, old], base)
+                unrelated = {**old, "version_number": "0.4.0-beta.2" + suffix}
+                self.assertEqual([rename.id for rename in build_plan([universal, unrelated], base)], ["universal"])
 
     def test_legacy_paper_range_gaps_are_still_rejected(self):
         base = "0.4.0-beta.2"

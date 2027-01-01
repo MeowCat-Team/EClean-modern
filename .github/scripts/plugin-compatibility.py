@@ -1,4 +1,4 @@
-"""Validate the checked-in server coverage and derive the CI and publication matrices."""
+"""Validate the checked-in server coverage and derive CI and publication metadata."""
 
 import json
 from pathlib import Path
@@ -57,7 +57,7 @@ def plugin_compatibility(root: Path):
     require(all(defaults.get(loader) == MOD_SYNC_MINECRAFT for loader in ("fabric", "neoforge")),
             "Fabric and NeoForge sync fixtures must match the packaged release baseline")
 
-    routes, publications = [], []
+    routes, scoped_publications = [], {}
     tested_games = set()
     paper_by_game = {entry["minecraft"]: entry for entry in paper}
     for backend, label in BACKENDS.items():
@@ -84,7 +84,7 @@ def plugin_compatibility(root: Path):
             if backend == "paper":
                 route.update({key: paper_by_game[game][key] for key in ("build", "channel", "sha256")})
             routes.append(route)
-        publications.append(publication(backend, label, supported))
+        scoped_publications[backend] = {"label": label, "game-versions": supported}
 
     protocols = fixtures["minecraft-protocols"]
     require(isinstance(protocols, dict) and protocols.keys() <= all_games and
@@ -93,12 +93,14 @@ def plugin_compatibility(root: Path):
     require(tested_games <= protocols.keys(), "A pinned backend lacks its native Velocity Minecraft protocol")
     velocity_games = [game for game in games if game in tested_games]
     require(velocity_games, "Velocity has no tested native Minecraft routes")
-    publications.append(publication("velocity", "Velocity", velocity_games))
+    scoped_publications["velocity"] = {"label": "Velocity", "game-versions": velocity_games}
 
-    return {"paper": {"include": paper}, "sync": {"include": routes},
-            "publications": {"include": publications}, "mod-sync-minecraft": MOD_SYNC_MINECRAFT,
-            "game-range": f"{games[0]}–{games[-1]}"}
-
-
-def publication(backend, label, games):
-    return {"label": label, "suffix": backend, "loaders": backend, "game-versions": "\n".join(games)}
+    return {
+        "paper": {"include": paper}, "sync": {"include": routes},
+        # Per-loader coverage remains authoritative for legacy scoped listings.
+        # The single Universal listing uses aggregate tags, not a loader/game cross product.
+        "scoped-publications": scoped_publications,
+        "universal-publication": {"loaders": [*BACKENDS, "velocity"], "game-versions": games},
+        "mod-sync-minecraft": MOD_SYNC_MINECRAFT,
+        "game-range": f"{games[0]}–{games[-1]}",
+    }
