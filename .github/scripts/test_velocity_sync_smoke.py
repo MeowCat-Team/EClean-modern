@@ -1,7 +1,7 @@
 """Fast offline tests for the real Velocity synchronization smoke harness."""
 
 from argparse import Namespace
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from email.message import Message
 import hashlib
 import importlib.util
@@ -87,39 +87,155 @@ class VelocitySyncSmokeTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Official server pin mismatch"):
                 smoke.pinned_server(pin, self.root, **fixture)
 
-    def test_purpur_direct_download_is_verified_and_redirects_are_not_followed(self):
+    @contextmanager
+    def fake_server_https(self, *replies):
+        requests = []
+        responses = iter(replies)
+        with ExitStack() as resources:
+            def respond(_handler, request):
+                requests.append(request)
+                status, fields, body = next(responses)
+                headers = Message()
+                for key, value in fields.items():
+                    headers[key] = value
+                stream = BytesIO(body) if isinstance(body, bytes) else body
+                response = addinfourl(stream, headers, request.full_url, status)
+                response.msg = "Fixture response"
+                return resources.enter_context(response)
+
+            # Stub HTTPS transport, not the opener: urllib still processes redirect responses.
+            resources.enter_context(patch.object(HTTPSHandler, "https_open", respond))
+            resources.enter_context(patch.object(smoke, "WORK", self.root / "work"))
+            try:
+                yield requests
+            finally:
+                self.assertEqual(list((self.root / "work/servers").glob("*.part")), [])
+
+    def fetch_purpur(self, pin):
+        return smoke.pinned_server(pin, self.root, offline=False, platform="purpur", version="26.1.2")
+
+    def test_purpur_download_accepts_a_full_first_response(self):
         payload = b"example pinned Purpur fixture"
         pin = self.purpur_pin(payload)
-        work = self.root / "work"
-        destination = work / "servers" / pin["filename"]
-        fixture = {"offline": False, "platform": "purpur", "version": "26.1.2"}
-        for location in ("https://api.purpurmc.org/different-path", "https://other.invalid/release.jar", None):
-            with self.subTest(redirect=location), ExitStack() as resources:
-                requests = []
+        with patch.object(smoke, "PURPUR_RANGE_BYTES", 8), self.fake_server_https((200, {}, payload)) as requests:
+            self.assertEqual(self.fetch_purpur(pin).read_bytes(), payload)
+            self.assertEqual([(req.full_url, req.get_header("Range")) for req in requests], [(pin["url"], "bytes=0-7")])
+            self.assertEqual(requests[0].get_header("Accept-encoding"), "identity")
 
-                def respond(_handler, request):
-                    requests.append(request.full_url)
-                    headers = Message()
-                    if location and len(requests) == 1:
-                        headers["Location"] = location
-                        response = addinfourl(BytesIO(b""), headers, request.full_url, 302)
-                        response.msg = "Found"
-                    else:
-                        response = addinfourl(BytesIO(payload), headers, request.full_url, 200)
-                        response.msg = "OK"
-                    return resources.enter_context(response)
+    def test_purpur_download_accepts_a_full_response_when_retrying_from_zero(self):
+        payload = b"abcdefghij"
+        pin = self.purpur_pin(payload)
+        with patch.object(smoke.time, "sleep"), self.fake_server_https((503, {}, b""), (200, {}, payload)) as requests:
+            self.assertEqual(self.fetch_purpur(pin).read_bytes(), payload)
+            self.assertEqual([(req.full_url, req.get_header("Range")) for req in requests], [(pin["url"], "bytes=0-9")] * 2)
 
-                # Stub HTTPS transport, not the opener: urllib still processes redirect responses.
-                with patch.object(HTTPSHandler, "https_open", respond), patch.object(smoke, "WORK", work):
-                    if location:
-                        with self.assertRaisesRegex(RuntimeError, "Unexpected redirect"):
-                            smoke.pinned_server(pin, self.root, **fixture)
-                        self.assertFalse(destination.exists())
-                    else:
-                        self.assertEqual(smoke.pinned_server(pin, self.root, **fixture), destination)
-                        self.assertEqual(destination.read_bytes(), payload)
-                    self.assertEqual(requests, [pin["url"]])
-                    self.assertEqual(list(destination.parent.glob("*.part")), [])
+    def test_purpur_download_resumes_after_partial_range(self):
+        class Interrupted(BytesIO):
+            def read1(self, length=-1):
+                if not (piece := super().read1(length)):
+                    raise TimeoutError("simulated socket stall")
+                return piece
+
+        payload = b"abcdefghijklmn"
+        pin = self.purpur_pin(payload)
+        replies = (
+            (206, {"Content-Range": "bytes 0-7/14", "Content-Length": "8"}, Interrupted(payload[:3])),
+            (206, {"Content-Range": "bytes 3-10/14", "Content-Length": "8"}, payload[3:11]),
+            (206, {"Content-Range": "bytes 11-13/14"}, payload[11:]),
+        )
+        with patch.object(smoke, "PURPUR_RANGE_BYTES", 8), self.fake_server_https(*replies) as requests:
+            self.assertEqual(self.fetch_purpur(pin).read_bytes(), payload)
+            self.assertEqual([req.full_url for req in requests], [pin["url"]] * 3)
+            self.assertEqual([req.get_header("Range") for req in requests], ["bytes=0-7", "bytes=3-10", "bytes=11-13"])
+
+    def test_purpur_download_rejects_unexpected_or_unverified_bytes(self):
+        payload = b"abcdefghij"
+        pin = self.purpur_pin(payload)
+        for status, fields, body, reason in (
+            (206, {"Content-Range": "bytes 1-9/10"}, payload, "download range"),
+            (206, {"Content-Range": "bytes 0-8/10"}, payload, "download range"),
+            (206, {"Content-Range": "bytes 0-9/11"}, payload, "download range"),
+            (206, {"Content-Range": "bytes 0-9/10", "Content-Length": "11"}, payload, "Content-Length"),
+            (200, {"Content-Encoding": "gzip"}, payload, "Content-Encoding"),
+            (200, {}, payload + b"!", "exceeded its expected size"),
+            (200, {}, b"x" * len(payload), "Official server pin mismatch"),
+        ):
+            with self.subTest(status=status, fields=fields, reason=reason):
+                with self.fake_server_https((status, fields, body)) as requests:
+                    with self.assertRaisesRegex(RuntimeError, reason):
+                        self.fetch_purpur(pin)
+                    self.assertEqual(len(requests), 1)
+                    self.assertFalse((smoke.WORK / "servers" / pin["filename"]).exists())
+
+    def test_purpur_download_refuses_full_or_redirected_responses_on_resume(self):
+        payload = b"abcdefghij"
+        pin = self.purpur_pin(payload)
+        for resumed in (False, True):
+            for location in ("https://api.purpurmc.org/different-path", "https://other.invalid/release.jar", None):
+                if location is None and not resumed:
+                    continue
+                with self.subTest(resumed=resumed, redirect=location):
+                    replies = [(206, {"Content-Range": "bytes 0-9/10"}, payload[:3])] if resumed else []
+                    replies.append((302, {"Location": location}, b"") if location else (200, {}, payload))
+                    with self.fake_server_https(*replies) as requests:
+                        with self.assertRaisesRegex(RuntimeError, "Unexpected redirect" if location else "download range"):
+                            self.fetch_purpur(pin)
+                        self.assertFalse((smoke.WORK / "servers" / pin["filename"]).exists())
+                        self.assertEqual([req.full_url for req in requests], [pin["url"]] * len(replies))
+                        if resumed:
+                            self.assertEqual(requests[-1].get_header("Range"), "bytes=3-9")
+
+    def test_purpur_download_bounds_no_progress(self):
+        pin = self.purpur_pin(b"abcdefghij")
+        replies = ((503, {}, b""), (206, {"Content-Range": "bytes 0-9/10"}, b""), (503, {}, b""))
+        with patch.object(smoke.time, "sleep") as sleep, self.fake_server_https(*replies) as requests:
+            with self.assertRaisesRegex(RuntimeError, "no progress after three requests at byte 0"):
+                self.fetch_purpur(pin)
+            self.assertEqual([req.get_header("Range") for req in requests], ["bytes=0-9"] * 3)
+            self.assertEqual(sleep.call_count, 2)
+
+    def test_purpur_download_bounds_total_retry_count_despite_progress(self):
+        pin = self.purpur_pin(b"abcdefghijklmnopqrstuvwxyz012345")
+        replies = [(206, {"Content-Range": f"bytes {start}-{start + 7}/32"}, b"x") for start in range(16)]
+        with patch.object(smoke, "PURPUR_RANGE_BYTES", 8), self.fake_server_https(*replies) as requests:
+            with self.assertRaisesRegex(RuntimeError, "time or retry budget at byte 16/32"):
+                self.fetch_purpur(pin)
+            self.assertEqual(len(requests), 16)  # Four planned chunks plus twelve extra requests.
+
+    def test_purpur_download_reuses_the_original_deadline_on_resume(self):
+        now = 0
+
+        class Delayed(BytesIO):
+            def __init__(self, payload, arrival):
+                super().__init__(payload)
+                self.arrival = arrival
+
+            def read1(self, length=-1):
+                nonlocal now
+                now = self.arrival
+                return super().read1(length)
+
+        payload = b"abcdefghij"
+        deadline = smoke.PURPUR_DOWNLOAD_SECONDS
+        replies = (
+            (206, {"Content-Range": "bytes 0-9/10"}, Delayed(payload[:3], deadline - 3)),
+            (206, {"Content-Range": "bytes 3-9/10"}, Delayed(payload[3:], deadline + 1)),
+        )
+        with patch.object(smoke.time, "monotonic", lambda: now), self.fake_server_https(*replies) as requests:
+            with self.assertRaisesRegex(RuntimeError, "time or retry budget at byte 10/10"):
+                self.fetch_purpur(self.purpur_pin(payload))
+            self.assertEqual([req.timeout for req in requests], [20, 3])
+
+    def test_fill_download_keeps_the_direct_request(self):
+        payload = b"example pinned Fill fixture"
+        sha = hashlib.sha256(payload).hexdigest()
+        name = "velocity-4.4.2-1.jar"
+        url = f"https://fill-data.papermc.io/v1/objects/{sha}/{name}"
+        pin = {"build": 1, "filename": name, "sha256": sha, "url": url}
+        with self.fake_server_https((200, {}, payload)) as requests:
+            jar = smoke.pinned_server(pin, self.root, offline=False, platform="velocity", version="4.4.2")
+            self.assertEqual(jar.read_bytes(), payload)
+            self.assertEqual([(req.full_url, req.get_header("Range")) for req in requests], [(url, None)])
 
     def test_plugin_backends_stage_the_exact_same_release_bytes_as_the_proxy(self):
         jar = self.root / "universal/build/libs/EClean-Modern-0.4.0-beta.2-universal.jar"
@@ -196,7 +312,20 @@ class VelocitySyncSmokeTest(unittest.TestCase):
         self.assertEqual(cfg["servers"], {"lobby": "127.0.0.1:30002", "try": ["lobby"]})
         self.assertEqual(cfg["forced-hosts"], {})
         self.assertEqual(cfg["forwarding-secret-file"], "forwarding.secret")
+        self.assertEqual(cfg["motd"], smoke.PROXY_MOTD)
+        self.assertEqual(cfg["ping-passthrough"], {"version": False, "description": False})
         self.assertIn("bind: 127.0.0.1\nport: 30003", (sync / "settings.yml").read_text(encoding="utf-8"))
+        smoke.enable_status_forwarding(proxy)
+        after = tomllib.loads((proxy / "velocity.toml").read_text(encoding="utf-8"))
+        cfg["ping-passthrough"] = {"version": True, "description": True}
+        self.assertEqual(after, cfg)
+
+    def test_exact_backend_protocol_is_required_even_with_a_valid_pong(self):
+        response = {"version": {"name": "Velocity", "protocol": 779}}
+        with patch.object(smoke.minecraft_status, "probe_status", return_value=response) as probe:
+            with self.assertRaisesRegex(RuntimeError, "advertises protocol 779, expected 778"):
+                smoke.verify_status(30001, 778, smoke.PROXY_MOTD)
+        probe.assert_called_once_with(30001, 778, description=smoke.PROXY_MOTD)
 
     def test_fabric_restarts_force_only_the_production_task(self):
         cache = self.root / "gradle/caches/fabric-loom/26.1.2"

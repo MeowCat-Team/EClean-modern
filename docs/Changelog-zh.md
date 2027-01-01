@@ -7,6 +7,14 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 并遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 版本规范。
 
+## 0.4.0-beta.3
+
+**Universal JAR · Minecraft 1.21.5–26.4**
+
+- 同一份 Java 25 插件 JAR 可安装在 Paper、Folia、Purpur 子服及 Velocity 4.4.2 代理。30 个有官方构建的组合均通过实服状态转发和配置同步回归。
+- Paper 未发布 `26.1`；Folia 未发布 `1.21.7`、`1.21.9`、`1.21.10`、`26.1`、`26.1.1`、`26.4`；Purpur 未发布 `26.1`、`26.1.1`。Velocity 能转发原版 `26.1` 的服务器列表状态，但该版本没有可安装 EClean 的官方子服构建。
+- Modrinth 按各平台实际覆盖的版本分类，下载的仍是同一份 Universal JAR。Fabric、NeoForge 继续按游戏版本单独打包。
+
 ## 0.4.0-beta.2
 
 - **Java 25 通用插件**：`EClean-Modern-0.4.0-beta.2-universal.jar` 取代独立的 Paper 和 Velocity JAR。Paper、Folia、Purpur 子服与 Velocity 代理均安装同一个文件；代理只管理规则，实际清理仍在子服执行。

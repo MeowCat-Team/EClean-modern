@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import re
+from runpy import run_path
 import sys
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -21,6 +22,8 @@ from urllib.request import Request, urlopen
 PROJECT_ID = "VW7EmMIj"
 API = "https://api.modrinth.com/v2"
 MOD_GAMES = {"26.1.2", "26.2", "26.3", "26.4"}
+SCOPED_PLATFORMS = {"paper", "folia", "purpur", "velocity"}
+LEGACY_SUFFIXES = {"paper", "purpur", "fabric", "neoforge"}
 USER_AGENT = "EClean-Modern/version-names (https://github.com/MeowCat-Team/EClean-modern)"
 GUARDED_FIELDS = (
     "id", "project_id", "files", "dependencies", "loaders", "game_versions", "changelog",
@@ -123,6 +126,17 @@ def purpur_games() -> set[str]:
         raise RenameError("Purpur fixture manifest is missing or invalid") from None
 
 
+def scoped_publications() -> dict[str, tuple[str, set[str]]]:
+    """Use the exact same tested game sets as the release publication matrix."""
+    script = Path(__file__).resolve().with_name("plugin-compatibility.py")
+    try:
+        metadata = run_path(str(script))["plugin_compatibility"](script.parents[2])
+        return {row["suffix"]: (row["label"], set(row["game-versions"].splitlines()))
+                for row in metadata["publications"]["include"]}
+    except (OSError, ValueError, KeyError, TypeError, SystemExit):
+        raise RenameError("Plugin publication compatibility manifests are missing or invalid") from None
+
+
 def build_plan(versions: Any, base: str) -> list[Rename]:
     validate_base(base)
     supported_paper = paper_games()
@@ -130,7 +144,7 @@ def build_plan(versions: Any, base: str) -> list[Rename]:
         raise RenameError("Modrinth did not return a complete project version list")
     ids: set[str] = set()
     numbers: dict[str, set[str]] = {}
-    selected: list[tuple[dict[str, Any], str | None]] = []
+    selected: list[tuple[dict[str, Any], str | None, bool]] = []
     for version in versions:
         if not isinstance(version, dict) or version.get("project_id") != PROJECT_ID:
             raise RenameError("Project version list contains an unexpected project or response shape")
@@ -141,23 +155,28 @@ def build_plan(versions: Any, base: str) -> list[Rename]:
             raise RenameError("Project version list contains an invalid version number")
         ids.add(version_id)
         numbers.setdefault(number, set()).add(version_id)
-        suffix = None
         if number == base:
-            selected.append((version, suffix))
-        elif number.startswith(base + "+paper."):
-            selected.append((version, "paper"))
-        elif number.startswith(base + "+purpur."):
-            selected.append((version, "purpur"))
-        elif number.startswith(base + "+fabric."):
-            selected.append((version, "fabric"))
-        elif number.startswith(base + "+neoforge."):
-            selected.append((version, "neoforge"))
+            selected.append((version, None, False))
+        elif number.startswith(base + "+"):
+            suffix, dotted, _ = number[len(base) + 1:].partition(".")
+            if not dotted and suffix in SCOPED_PLATFORMS:
+                selected.append((version, suffix, True))
+            elif dotted and suffix in LEGACY_SUFFIXES:
+                selected.append((version, suffix, False))
+
+    # +velocity predates the scoped publication scheme. Leave it untouched when
+    # its release group uses the historical backend format, even if its games
+    # were not all pinned by today's matrix.
+    if (any(not scoped and suffix in {None, "paper", "purpur"} for _, suffix, scoped in selected)
+            and not any(scoped and suffix != "velocity" for _, suffix, scoped in selected)):
+        selected = [item for item in selected if item[1] != "velocity"]
     if not selected:
         raise RenameError(f"No existing versions match base_version {base}; nothing was modified")
 
+    publications = scoped_publications() if any(scoped for _, _, scoped in selected) else {}
     plan: list[Rename] = []
     destinations: set[str] = set()
-    for version, suffix in selected:
+    for version, suffix, scoped in selected:
         version_id = version["id"]
         if not isinstance(version.get("name"), str):
             raise RenameError(f"Version {version_id} has an invalid display name")
@@ -170,35 +189,45 @@ def build_plan(versions: Any, base: str) -> list[Rename]:
         loader_set = set(loaders)
         if len(loader_set) != len(loaders):
             raise RenameError(f"Version {version_id} has duplicate loaders")
-        if loader_set in ({"fabric"}, {"neoforge"}):
-            platform = next(iter(loader_set))
-            label = "Fabric" if platform == "fabric" else "NeoForge"
-            if len(games) != 1 or games[0] not in MOD_GAMES:
-                raise RenameError(f"{label} version {version_id} must have one supported game version ({', '.join(sorted(MOD_GAMES))})")
-            game = games[0]
-        elif loader_set <= {"paper", "folia"}:
-            platform, label = "paper", "Paper / Folia"
-            if not set(games) <= set(supported_paper):
-                raise RenameError(f"Paper version {version_id} contains unverified game versions")
-            ordered = [game for game in supported_paper if game in games]
-            first, last = supported_paper.index(ordered[0]), supported_paper.index(ordered[-1])
-            if ordered != supported_paper[first:last + 1]:
-                raise RenameError(f"Paper version {version_id} has gaps in its declared compatibility range")
-            game = ordered[0] if len(ordered) == 1 else f"{ordered[0]}-{ordered[-1]}"
-        elif loader_set == {"purpur"}:
-            platform, label = "purpur", "Purpur"
-            if len(games) != 1 or games[0] not in purpur_games():
-                raise RenameError(f"Purpur version {version_id} must have one verified game version")
-            game = games[0]
+        if scoped:
+            if suffix is None or loader_set != {suffix}:
+                raise RenameError(f"Version {version_id} platform suffix does not match its loaders")
+            if suffix not in publications:
+                raise RenameError(f"Version {version_id} platform is missing from the publication compatibility manifests")
+            label, supported_games = publications[suffix]
+            if not set(games) <= supported_games:
+                raise RenameError(f"{label} version {version_id} contains unverified game versions")
+            target_name, target_number = f"{base} ({label})", version["version_number"]
         else:
-            raise RenameError(f"Version {version_id} is not exclusively Paper/Folia, Purpur, Fabric, or NeoForge")
-        target_number = f"{base}+{platform}.{game}"
-        if suffix is not None and (suffix != platform or version["version_number"] != target_number):
-            raise RenameError(f"Version {version_id} platform suffix does not match its loaders and game version")
+            if loader_set in ({"fabric"}, {"neoforge"}):
+                platform = next(iter(loader_set))
+                label = "Fabric" if platform == "fabric" else "NeoForge"
+                if len(games) != 1 or games[0] not in MOD_GAMES:
+                    raise RenameError(f"{label} version {version_id} must have one supported game version ({', '.join(sorted(MOD_GAMES))})")
+                game = games[0]
+            elif loader_set <= {"paper", "folia"}:
+                platform, label = "paper", "Paper / Folia"
+                if not set(games) <= set(supported_paper):
+                    raise RenameError(f"Paper version {version_id} contains unverified game versions")
+                ordered = [game for game in supported_paper if game in games]
+                first, last = supported_paper.index(ordered[0]), supported_paper.index(ordered[-1])
+                if ordered != supported_paper[first:last + 1]:
+                    raise RenameError(f"Paper version {version_id} has gaps in its declared compatibility range")
+                game = ordered[0] if len(ordered) == 1 else f"{ordered[0]}-{ordered[-1]}"
+            elif loader_set == {"purpur"}:
+                platform, label = "purpur", "Purpur"
+                if len(games) != 1 or games[0] not in purpur_games():
+                    raise RenameError(f"Purpur version {version_id} must have one verified game version")
+                game = games[0]
+            else:
+                raise RenameError(f"Version {version_id} is not exclusively Paper/Folia, Purpur, Fabric, or NeoForge")
+            target_name, target_number = f"{base} ({label}, MC {game})", f"{base}+{platform}.{game}"
+            if suffix is not None and (suffix != platform or version["version_number"] != target_number):
+                raise RenameError(f"Version {version_id} platform suffix does not match its loaders and game version")
         if target_number in destinations or numbers.get(target_number, set()) - {version_id}:
             raise RenameError(f"Target version_number {target_number} collides with another existing or planned version")
         destinations.add(target_number)
-        plan.append(Rename(version, f"{base} ({label}, MC {game})", target_number))
+        plan.append(Rename(version, target_name, target_number))
     return sorted(plan, key=lambda rename: rename.number)
 
 

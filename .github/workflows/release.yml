@@ -7,21 +7,21 @@ permissions:
   contents: read
 
 jobs:
-  release:
+  prepare:
     if: github.ref == 'refs/heads/architectury'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      VELOCITY_SMOKE_MINECRAFT: '26.1.2'
     outputs:
       version: ${{ steps.version.outputs.version }}
+      game-range: ${{ steps.version.outputs.game-range }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      make-latest: ${{ steps.version.outputs.make-latest }}
       modrinth-version-type: ${{ steps.version.outputs.modrinth-version-type }}
-      game-version: ${{ steps.version.outputs.game-version }}
-      game-versions: ${{ steps.version.outputs.game-versions }}
-      velocity-game-version: ${{ steps.version.outputs.velocity-game-version }}
+      sync-matrix: ${{ steps.version.outputs.sync-matrix }}
+      publication-matrix: ${{ steps.version.outputs.publication-matrix }}
+      artifact-attempt: ${{ github.run_attempt }}
       universal-file: ${{ steps.assets.outputs.universal-file }}
       universal-sha512: ${{ steps.assets.outputs.universal-sha512 }}
+      files: ${{ steps.assets.outputs.files }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -35,6 +35,7 @@ jobs:
           python3 - <<'PY'
           import json, os, re
           from pathlib import Path
+          from runpy import run_path
 
           gradle = Path("build.gradle.kts").read_text(encoding="utf-8")
           assignments = re.findall(r"(?m)^[ \t]*version[ \t]*=[ \t]*(.*)$", gradle)
@@ -46,37 +47,17 @@ jobs:
               raise SystemExit("Expected a literal version in MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-beta.N form")
           prerelease = bool(version.group(2))
 
-          data = json.loads(Path("paper/compatibility.json").read_text(encoding="utf-8"))
-          versions = data["versions"]
-          assert data["java"] == 25 and versions, "Paper compatibility requires Java 25 and version pins"
-          for entry in versions:
-              assert re.fullmatch(r"\d+(?:\.\d+){1,2}", entry["minecraft"]), "Invalid Minecraft version"
-              assert type(entry["build"]) is int and entry["build"] > 0, "Invalid Paper build"
-              assert entry["channel"] in {"STABLE", "ALPHA", "BETA"}, "Unapproved Paper channel"
-              assert re.fullmatch(r"[a-f0-9]{64}", entry["sha256"]), "Invalid Paper SHA-256"
-          names = [entry["minecraft"] for entry in versions]
-          assert len(names) == len(set(names)), "Duplicate Minecraft version"
-          assert names == sorted(names, key=lambda value: tuple(map(int, value.split(".")))), "Versions must be ordered"
-          assert (names[0], names[-1]) == (data["minimum"], data["maximum"]), "Compatibility bounds differ from version pins"
-          descriptor = Path("paper/src/main/resources/plugin.yml").read_text(encoding="utf-8")
-          declared = re.search(r"(?m)^api-version:\s*['\"]?([^'\"\s]+)", descriptor)
-          assert declared and declared.group(1) == data["minimum"], "Plugin api-version differs from the tested minimum"
-          velocity_game_version = os.environ["VELOCITY_SMOKE_MINECRAFT"]
-          assert velocity_game_version in names, "Velocity sync must use a pinned Minecraft version"
-          fixtures = json.loads(Path(".github/velocity-sync-fixtures.json").read_text(encoding="utf-8"))
-          for platform in ("paper", "folia", "purpur", "fabric", "neoforge"):
-              assert fixtures["defaults"][platform] == velocity_game_version, f"{platform} sync fixture and release versions differ"
-          for platform in ("paper", "folia", "purpur"):
-              assert velocity_game_version in fixtures[platform], f"Missing {platform} sync fixture"
+          metadata = run_path(".github/scripts/plugin-compatibility.py")["plugin_compatibility"](Path("."))
 
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write(f"version={version.group(1)}\n")
               output.write(f"prerelease={'true' if prerelease else 'false'}\n")
               output.write(f"make-latest={'false' if prerelease else ''}\n")
               output.write(f"modrinth-version-type={'beta' if prerelease else 'release'}\n")
-              output.write(f"game-version={data['minimum']}-{data['maximum']}\n")
-              output.write("game-versions<<PAPER_GAME_VERSIONS\n" + "\n".join(names) + "\nPAPER_GAME_VERSIONS\n")
-              output.write(f"velocity-game-version={velocity_game_version}\n")
+              output.write("sync-matrix=" + json.dumps(metadata["sync"], separators=(",", ":")) + "\n")
+              output.write("publication-matrix=" + json.dumps(metadata["publications"], separators=(",", ":")) + "\n")
+              output.write(f"mod-sync-minecraft={metadata['mod-sync-minecraft']}\n")
+              output.write(f"game-range={metadata['game-range']}\n")
           print(f"Release version: {version.group(1)}")
           PY
 
@@ -125,40 +106,6 @@ jobs:
       - name: Build and test Fabric and NeoForge 26.4
         run: ./gradlew :mod-common:check :fabric:build :neoforge:build -PminecraftVersion=26.4
 
-      - name: Test packaged Paper plugin on every supported version
-        timeout-minutes: 30
-        run: |
-          python3 - <<'PY'
-          import json, subprocess, sys
-          from pathlib import Path
-          data = json.loads(Path("paper/compatibility.json").read_text(encoding="utf-8"))
-          failures = []
-          for entry in data["versions"]:
-              command = [sys.executable, ".github/scripts/paper-smoke.py", entry["minecraft"],
-                         "--build", str(entry["build"]), "--expected-sha256", entry["sha256"]]
-              if entry["channel"] != "STABLE":
-                  command.append("--allow-unstable")
-              print(f"::group::Paper {entry['minecraft']} build {entry['build']} ({entry['channel']})", flush=True)
-              result = subprocess.run(command)
-              print("::endgroup::", flush=True)
-              if result.returncode:
-                  failures.append(entry["minecraft"])
-          if failures:
-              raise SystemExit("Paper smoke failed: " + ", ".join(failures))
-          PY
-
-      - name: Upload Paper server test logs and reports
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: Paper-release-server-logs
-          path: |
-            .local/paper-smoke/*/smoke-console.log
-            .local/paper-smoke/*/smoke-report.json
-            .local/paper-smoke/*/logs/latest.log
-          include-hidden-files: true
-          if-no-files-found: ignore
-
       - name: Test packaged Fabric 26.1.2 server
         timeout-minutes: 10
         run: python3 .github/scripts/mod-smoke.py fabric 26.1.2
@@ -206,7 +153,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: Mod-release-server-logs
+          name: Mod-release-server-logs-${{ github.run_attempt }}
           path: |
             .local/fabric-smoke/*/smoke-console.log
             .local/fabric-smoke/*/smoke-report.json
@@ -223,14 +170,16 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
-      - name: Verify packaged Velocity configuration sync against all five real backends
-        timeout-minutes: 55
+      - name: Verify packaged Velocity configuration sync against the release mod baseline
+        timeout-minutes: 30
         shell: bash
+        env:
+          MINECRAFT_VERSION: ${{ steps.version.outputs.mod-sync-minecraft }}
         run: |
           failed=()
-          for platform in paper folia purpur fabric neoforge; do
-            echo "::group::Velocity sync with $platform ($VELOCITY_SMOKE_MINECRAFT)"
-            if ! python3 .github/scripts/velocity-sync-smoke.py "$platform" --minecraft "$VELOCITY_SMOKE_MINECRAFT"; then
+          for platform in fabric neoforge; do
+            echo "::group::Velocity sync with $platform ($MINECRAFT_VERSION)"
+            if ! python3 .github/scripts/velocity-sync-smoke.py "$platform" --minecraft "$MINECRAFT_VERSION"; then
               failed+=("$platform")
             fi
             echo '::endgroup::'
@@ -240,11 +189,11 @@ jobs:
             exit 1
           fi
 
-      - name: Upload per-platform Velocity synchronization logs and reports
+      - name: Upload mod baseline Velocity synchronization logs and reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: Velocity-release-sync-logs
+          name: Velocity-release-mod-sync-logs-${{ github.run_attempt }}
           path: |
             .local/velocity-sync-e2e/*/*.log
             .local/velocity-sync-e2e/*/smoke-report.json
@@ -292,9 +241,133 @@ jobs:
               output.write("files<<RELEASE_ASSETS\n" + "\n".join(files) + "\nRELEASE_ASSETS\n")
           PY
 
+      - name: Stage the exact universal package for the release smoke matrix
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: EClean-release-universal-${{ github.run_attempt }}
+          path: universal/build/libs/${{ steps.assets.outputs.universal-file }}
+          if-no-files-found: error
+
+      - name: Stage all packages and release notes for publication
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: EClean-release-bundle-${{ github.run_attempt }}
+          path: |
+            ${{ steps.assets.outputs.files }}
+            release_notes.md
+          if-no-files-found: error
+
+  universal-sync-smoke:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.prepare.outputs.sync-matrix) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Download the prepared universal release artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: EClean-release-universal-${{ needs.prepare.outputs.artifact-attempt }}
+          path: universal/build/libs
+
+      - name: Verify the exact prepared universal JAR
+        env:
+          UNIVERSAL_FILE: ${{ needs.prepare.outputs.universal-file }}
+          UNIVERSAL_SHA512: ${{ needs.prepare.outputs.universal-sha512 }}
+        run: printf '%s  %s\n' "$UNIVERSAL_SHA512" "universal/build/libs/$UNIVERSAL_FILE" | sha512sum --check --strict
+
+      - name: Test packaged Paper plugin independently
+        if: matrix.backend == 'paper'
+        timeout-minutes: 10
+        env:
+          MINECRAFT_VERSION: ${{ matrix.minecraft }}
+          PAPER_BUILD: ${{ matrix.build }}
+          PAPER_CHANNEL: ${{ matrix.channel }}
+          PAPER_SHA256: ${{ matrix.sha256 }}
+        run: |
+          set -- "$MINECRAFT_VERSION" --build "$PAPER_BUILD" --expected-sha256 "$PAPER_SHA256"
+          if [ "$PAPER_CHANNEL" != STABLE ]; then
+            set -- "$@" --allow-unstable
+          fi
+          python3 .github/scripts/paper-smoke.py "$@"
+
+      - name: Verify Velocity synchronization with the pinned plugin backend
+        timeout-minutes: 12
+        env:
+          BACKEND: ${{ matrix.backend }}
+          MINECRAFT_VERSION: ${{ matrix.minecraft }}
+        run: python3 .github/scripts/velocity-sync-smoke.py "$BACKEND" --minecraft "$MINECRAFT_VERSION"
+
+      - name: Upload plugin server test logs and reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: EClean-release-sync-${{ matrix.backend }}-${{ matrix.minecraft }}-${{ github.run_attempt }}
+          path: |
+            .local/velocity-sync-e2e/*/*.log
+            .local/velocity-sync-e2e/*/smoke-report.json
+            .local/paper-smoke/*/smoke-console.log
+            .local/paper-smoke/*/smoke-report.json
+            .local/paper-smoke/*/logs/latest.log
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  release:
+    needs: [prepare, universal-sync-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ needs.prepare.outputs.version }}
+      modrinth-version-type: ${{ needs.prepare.outputs.modrinth-version-type }}
+      publication-matrix: ${{ needs.prepare.outputs.publication-matrix }}
+      universal-file: ${{ needs.prepare.outputs.universal-file }}
+      universal-sha512: ${{ needs.prepare.outputs.universal-sha512 }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Download the prepared release bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: EClean-release-bundle-${{ needs.prepare.outputs.artifact-attempt }}
+          path: .
+
+      - name: Validate the staged release assets before tagging
+        shell: bash
+        env:
+          RELEASE_FILES: ${{ needs.prepare.outputs.files }}
+          UNIVERSAL_FILE: ${{ needs.prepare.outputs.universal-file }}
+          UNIVERSAL_SHA512: ${{ needs.prepare.outputs.universal-sha512 }}
+        run: |
+          mapfile -t files <<< "$RELEASE_FILES"
+          test "${#files[@]}" -eq 9
+          for file in "${files[@]}" release_notes.md; do
+            if [ ! -s "$file" ]; then
+              echo "::error::Missing or empty release asset: $file"
+              exit 1
+            fi
+          done
+          printf '%s  %s\n' "$UNIVERSAL_SHA512" "universal/build/libs/$UNIVERSAL_FILE" | sha512sum --check --strict
+
       - name: Create and push tag
         env:
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           RELEASE_SHA: ${{ github.sha }}
         run: |
           if [ "$(git rev-parse HEAD)" != "$RELEASE_SHA" ]; then
@@ -309,13 +382,13 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: v${{ steps.version.outputs.version }}
+          tag_name: v${{ needs.prepare.outputs.version }}
+          name: v${{ needs.prepare.outputs.version }} (Minecraft ${{ needs.prepare.outputs.game-range }})
           target_commitish: ${{ github.sha }}
           body_path: release_notes.md
-          prerelease: ${{ steps.version.outputs.prerelease }}
-          make_latest: ${{ steps.version.outputs.make-latest }}
-          files: ${{ steps.assets.outputs.files }}
+          prerelease: ${{ needs.prepare.outputs.prerelease }}
+          make_latest: ${{ needs.prepare.outputs.make-latest }}
+          files: ${{ needs.prepare.outputs.files }}
           fail_on_unmatched_files: true
 
   publish-modrinth-plugins:
@@ -325,23 +398,7 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - label: Paper / Folia, MC ${{ needs.release.outputs.game-version }}
-            suffix: paper.${{ needs.release.outputs.game-version }}
-            loaders: |
-              paper
-              folia
-            game-versions: ${{ needs.release.outputs.game-versions }}
-          # Keep Purpur and Velocity on the exact Minecraft version exercised by the sync gate.
-          - label: Purpur, MC ${{ needs.release.outputs.velocity-game-version }}
-            suffix: purpur.${{ needs.release.outputs.velocity-game-version }}
-            loaders: purpur
-            game-versions: ${{ needs.release.outputs.velocity-game-version }}
-          - label: Velocity
-            suffix: velocity
-            loaders: velocity
-            game-versions: ${{ needs.release.outputs.velocity-game-version }}
+      matrix: ${{ fromJSON(needs.release.outputs.publication-matrix) }}
     steps:
       - name: Download and verify universal GitHub Release artifact
         env:

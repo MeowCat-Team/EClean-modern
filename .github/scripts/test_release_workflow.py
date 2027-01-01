@@ -4,7 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,14 +13,24 @@ import unittest
 
 
 WORKFLOW = Path(__file__).resolve().parents[1] / "workflows" / "release.yml"
+BUILD = WORKFLOW.with_name("build.yml")
 FIXTURES = WORKFLOW.parents[1] / "velocity-sync-fixtures.json"
+SCRIPTS = FIXTURES.with_name("scripts")
 
 
-def python_step(step_id):
-    workflow = WORKFLOW.read_text(encoding="utf-8")
+def python_step(step_id, path=WORKFLOW):
+    workflow = path.read_text(encoding="utf-8")
     step = workflow.split(f"\n        id: {step_id}\n", 1)[1]
     heredoc = step.split("python3 - <<'PY'\n", 1)[1]
     return textwrap.dedent(heredoc.split("\n          PY\n", 1)[0])
+
+
+def workflow_job(workflow, name):
+    job = workflow.read_text(encoding="utf-8").split(f"\n  {name}:\n", 1)[1]
+    for line in job.splitlines(keepends=True):
+        if line.startswith("  ") and not line.startswith("   "):
+            break
+        yield line
 
 
 class ReleaseVersionTest(unittest.TestCase):
@@ -36,38 +46,63 @@ class ReleaseVersionTest(unittest.TestCase):
 
         resources = self.root / "paper/src/main/resources"
         resources.mkdir(parents=True)
-        (resources / "plugin.yml").write_text("api-version: '26.1.2'\n", encoding="utf-8")
+        (resources / "plugin.yml").write_text("api-version: '1.21.5'\n", encoding="utf-8")
+        games = ("1.21.5", "1.21.6", "26.1", "26.1.2", "26.2", "26.4")
+        supported = {
+            "paper": ("1.21.5", "1.21.6", "26.1.2", "26.4"),
+            "folia": ("1.21.6", "26.1.2"),
+            "purpur": ("26.1.2", "26.2", "26.4"),
+        }
+        paper = []
+        self.pins = {
+            "games": games,
+            "minecraft-protocols": {game: number for number, game in enumerate(games, 100)},
+            "defaults": dict.fromkeys((*supported, "fabric", "neoforge"), "26.1.2"),
+            "unavailable": {},
+        }
+        for backend, versions in supported.items():
+            self.pins[backend] = {}
+            for build, game in enumerate(versions, 1):
+                pin = {"build": build, "sha256": hashlib.sha256(f"test-only {backend} {game}".encode()).hexdigest()}
+                self.pins[backend][game] = pin
+                if backend == "paper":
+                    paper.append({"minecraft": game, "channel": "ALPHA" if build == 1 else "STABLE", **pin})
+            self.pins["unavailable"][backend] = dict.fromkeys(set(games) - set(versions), "no_official_build")
         (self.root / "paper/compatibility.json").write_text(json.dumps({
             "java": 25,
-            "minimum": "26.1.2",
-            "maximum": "26.2",
-            "versions": [
-                {"minecraft": version, "build": 1, "channel": "STABLE", "sha256": "a" * 64}
-                for version in ("26.1.2", "26.2")
-            ],
+            "minimum": "1.21.5",
+            "maximum": "26.4",
+            "versions": paper,
         }), encoding="utf-8")
         self.fixtures = self.root / ".github" / FIXTURES.name
-        self.fixtures.parent.mkdir()
-        self.fixtures.write_bytes(FIXTURES.read_bytes())
+        scripts = self.fixtures.parent / "scripts"
+        scripts.mkdir(parents=True)
+        for filename in ("plugin-compatibility.py", "paper-smoke.py"):
+            shutil.copyfile(SCRIPTS / filename, scripts / filename)
+        self.write_pins()
 
-    def validate(self, declaration, minecraft="26.1.2"):
+    def write_pins(self):
+        self.fixtures.write_text(json.dumps(self.pins), encoding="utf-8")
+
+    def validate(self, declaration='version = "0.4.0-beta.2"\n', *, validator=None):
         (self.root / "build.gradle.kts").write_text(declaration, encoding="utf-8")
         return subprocess.run(
-            [sys.executable, "-c", self.validator],
+            [sys.executable, "-c", validator or self.validator],
             cwd=self.root,
-            env={**os.environ, "GITHUB_OUTPUT": str(self.output), "VELOCITY_SMOKE_MINECRAFT": minecraft},
+            env={**os.environ, "GITHUB_OUTPUT": str(self.output)},
             capture_output=True,
             text=True,
             timeout=10,
         )
 
+    def outputs(self):
+        return dict(line.split("=", 1) for line in self.output.read_text(encoding="utf-8").splitlines())
+
     def test_beta_is_prerelease_and_not_latest(self):
         result = self.validate('allprojects {\n    version = "0.4.0-beta.2"\n}\n')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.output.read_text(encoding="utf-8").splitlines(), [
+        self.assertEqual(self.output.read_text(encoding="utf-8").splitlines()[:4], [
             "version=0.4.0-beta.2", "prerelease=true", "make-latest=false", "modrinth-version-type=beta",
-            "game-version=26.1.2-26.2", "game-versions<<PAPER_GAME_VERSIONS", "26.1.2", "26.2",
-            "PAPER_GAME_VERSIONS", "velocity-game-version=26.1.2",
         ])
 
     def test_stable_keeps_default_latest_behavior(self):
@@ -94,28 +129,72 @@ class ReleaseVersionTest(unittest.TestCase):
                 self.assertIn("Expected exactly one version assignment", result.stderr)
                 self.assertFalse(self.output.exists())
 
-    def test_rejects_unpinned_velocity_minecraft(self):
-        result = self.validate('version = "0.4.0"\n', minecraft="26.3")
+    def assert_invalid_pins(self, error):
+        self.write_pins()
+        result = self.validate()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Velocity sync must use a pinned Minecraft version", result.stderr)
+        self.assertIn(error, result.stderr)
         self.assertFalse(self.output.exists())
 
-    def test_rejects_purpur_fixture_that_does_not_verify_the_listed_game(self):
-        for default, error in (
-            ("26.2", "purpur sync fixture and release versions differ"),
-            (None, "Missing purpur sync fixture"),
-        ):
-            with self.subTest(default=default):
-                fixtures = json.loads(FIXTURES.read_text(encoding="utf-8"))
-                if default is None:
-                    del fixtures["purpur"]["26.1.2"]
-                else:
-                    fixtures["defaults"]["purpur"] = default
-                self.fixtures.write_text(json.dumps(fixtures), encoding="utf-8")
-                result = self.validate('version = "0.4.0-beta.2"\n')
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn(error, result.stderr)
-                self.assertFalse(self.output.exists())
+    def test_rejects_a_backend_game_that_silently_disappears(self):
+        del self.pins["purpur"]["26.2"]
+        self.assert_invalid_pins("Every Minecraft release must be pinned or explicitly unavailable for purpur")
+
+    def test_rejects_a_game_that_is_both_pinned_and_unavailable(self):
+        self.pins["unavailable"]["folia"]["1.21.6"] = "no_official_build"
+        self.assert_invalid_pins("A version is both pinned and unavailable for folia")
+
+    def test_rejects_different_server_bytes_for_the_two_paper_checks(self):
+        self.pins["paper"]["26.1.2"]["sha256"] = "f" * 64
+        self.assert_invalid_pins("Paper compatibility and sync pin differ for 26.1.2")
+
+    def test_rejects_release_mod_baseline_drift(self):
+        self.pins["defaults"]["fabric"] = "26.2"
+        self.assert_invalid_pins("Fabric and NeoForge sync fixtures must match the packaged release baseline")
+
+    def test_rejects_unknown_velocity_protocol_version(self):
+        self.pins["minecraft-protocols"]["26.9"] = 999
+        self.assert_invalid_pins("Invalid native Velocity Minecraft protocol pins")
+
+    def test_rejects_a_backend_pin_without_a_velocity_protocol(self):
+        del self.pins["minecraft-protocols"]["1.21.6"]
+        self.assert_invalid_pins("A pinned backend lacks its native Velocity Minecraft protocol")
+
+    def test_build_and_release_gate_every_exact_route(self):
+        result = self.validate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        release = self.outputs()
+        rows = json.loads(release["sync-matrix"])["include"]
+        self.assertEqual([(row["backend"], row["minecraft"]) for row in rows], [
+            (backend, game)
+            for backend in ("paper", "folia", "purpur")
+            for game in self.pins["games"]
+            if game in self.pins[backend]
+        ])
+        self.assertEqual(rows[0]["channel"], "ALPHA")
+        self.assertEqual(rows[0]["sha256"], self.pins["paper"]["1.21.5"]["sha256"])
+        self.assertEqual(release["mod-sync-minecraft"], "26.1.2")
+        self.assertEqual(release["game-range"], "1.21.5–26.4")
+
+        self.output.unlink()
+        result = self.validate(validator=python_step("compatibility", BUILD))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        build = self.outputs()
+        self.assertEqual(build["sync-matrix"], release["sync-matrix"])
+        self.assertEqual(build["plugin-path"], "universal/build/libs/EClean-Modern-0.4.0-beta.2-universal.jar")
+        self.assertEqual([row["minecraft"] for row in json.loads(build["paper-matrix"])["include"]],
+                         list(self.pins["paper"]))
+
+    def test_publication_uses_exact_distinct_loader_lists_and_tested_velocity_union(self):
+        result = self.validate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = json.loads(self.outputs()["publication-matrix"])["include"]
+        self.assertEqual([(row["label"], row["suffix"], row["loaders"], row["game-versions"].splitlines()) for row in rows], [
+            ("Paper", "paper", "paper", ["1.21.5", "1.21.6", "26.1.2", "26.4"]),
+            ("Folia", "folia", "folia", ["1.21.6", "26.1.2"]),
+            ("Purpur", "purpur", "purpur", ["26.1.2", "26.2", "26.4"]),
+            ("Velocity", "velocity", "velocity", ["1.21.5", "1.21.6", "26.1.2", "26.2", "26.4"]),
+        ])
 
 
 class ReleaseAssetsTest(unittest.TestCase):
@@ -179,18 +258,48 @@ class ReleaseAssetsTest(unittest.TestCase):
 
 
 class ReleasePublicationTest(unittest.TestCase):
-    def test_plugin_publications_share_verified_asset_but_not_loader_metadata(self):
-        workflow = WORKFLOW.read_text(encoding="utf-8")
-        job = workflow.split("\n  publish-modrinth-plugins:\n", 1)[1].split("\n  publish-modrinth-mods:\n", 1)[0]
-        rows = re.findall(r"(?m)^          - label: (.+)\n((?: {12}[^\n]+\n)+)", job)
-        game = "${{ needs.release.outputs.game-version }}"
-        games = "${{ needs.release.outputs.game-versions }}"
-        sync_game = "${{ needs.release.outputs.velocity-game-version }}"
-        self.assertEqual([(label, textwrap.dedent(fields).splitlines()) for label, fields in rows], [
-            (f"Paper / Folia, MC {game}", [f"suffix: paper.{game}", "loaders: |", "  paper", "  folia", f"game-versions: {games}"]),
-            (f"Purpur, MC {sync_game}", [f"suffix: purpur.{sync_game}", "loaders: purpur", f"game-versions: {sync_game}"]),
-            ("Velocity", ["suffix: velocity", "loaders: velocity", f"game-versions: {sync_game}"]),
-        ])
+    def test_build_consumes_full_sync_matrix_without_replacing_independent_checks(self):
+        smoke = "".join(workflow_job(BUILD, "universal-sync-smoke"))
+        paper = "".join(workflow_job(BUILD, "paper-smoke"))
+        mods = "".join(workflow_job(BUILD, "mods"))
+        self.assertIn("needs: build", smoke)
+        self.assertIn("matrix: ${{ fromJSON(needs.build.outputs.sync-matrix) }}", smoke)
+        self.assertIn('velocity-sync-smoke.py "$BACKEND" --minecraft "$MINECRAFT_VERSION"', smoke)
+        self.assertIn("name: EClean-Universal-sync-${{ matrix.backend }}-${{ matrix.minecraft }}", smoke)
+        self.assertIn('paper-smoke.py "$@"', paper)
+        self.assertIn(":${{ matrix.loader }}:build", mods)
+        self.assertIn("--moonrise", mods)
+
+    def test_tag_depends_on_full_release_matrix_testing_the_exact_staged_bytes(self):
+        prepare = "".join(workflow_job(WORKFLOW, "prepare"))
+        smoke = "".join(workflow_job(WORKFLOW, "universal-sync-smoke"))
+        release = "".join(workflow_job(WORKFLOW, "release"))
+        self.assertIn("ref: ${{ github.sha }}", prepare)
+        self.assertIn("ref: ${{ github.sha }}", smoke)
+        self.assertIn("ref: ${{ github.sha }}", release)
+        self.assertNotIn("contents: write", prepare + smoke)
+        self.assertNotIn("git push", prepare + smoke)
+        self.assertIn("for platform in fabric neoforge; do", prepare)
+        self.assertIn("needs: prepare", smoke)
+        self.assertIn("matrix: ${{ fromJSON(needs.prepare.outputs.sync-matrix) }}", smoke)
+        self.assertIn('velocity-sync-smoke.py "$BACKEND" --minecraft "$MINECRAFT_VERSION"', smoke)
+        self.assertIn("needs: [prepare, universal-sync-smoke]", release)
+        self.assertNotIn("if: always()", release)
+        self.assertNotIn("continue-on-error", smoke + release)
+        self.assertIn("name: EClean-release-universal-${{ github.run_attempt }}", prepare)
+        self.assertIn("name: EClean-release-universal-${{ needs.prepare.outputs.artifact-attempt }}", smoke)
+        self.assertIn("name: EClean-release-bundle-${{ github.run_attempt }}", prepare)
+        self.assertIn("name: EClean-release-bundle-${{ needs.prepare.outputs.artifact-attempt }}", release)
+        for job in (smoke, release):
+            self.assertIn("UNIVERSAL_SHA512: ${{ needs.prepare.outputs.universal-sha512 }}", job)
+            self.assertIn('"$UNIVERSAL_SHA512" "universal/build/libs/$UNIVERSAL_FILE" | sha512sum --check --strict', job)
+        self.assertLess(release.index("sha512sum --check --strict"), release.index("git push origin"))
+        self.assertIn("files: ${{ needs.prepare.outputs.files }}", release)
+
+    def test_plugin_publication_consumes_per_loader_metadata_and_verified_github_asset(self):
+        job = "".join(workflow_job(WORKFLOW, "publish-modrinth-plugins"))
+        self.assertIn("needs: release", job)
+        self.assertIn("matrix: ${{ fromJSON(needs.release.outputs.publication-matrix) }}", job)
         self.assertIn('gh release download "v$RELEASE_VERSION"', job)
         self.assertIn('"$UNIVERSAL_SHA512" "release/$UNIVERSAL_FILE" | sha512sum --check --strict', job)
         self.assertIn("files: release/${{ needs.release.outputs.universal-file }}", job)

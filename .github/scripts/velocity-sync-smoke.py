@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from contextlib import ExitStack, contextmanager
+from http.client import HTTPException
 import importlib.util
 import json
 import os
@@ -19,6 +20,7 @@ import tempfile
 import threading
 import time
 import tomllib
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import ZipFile
@@ -32,6 +34,8 @@ MOD_GAMES = ("26.1.2", "26.2", "26.3", "26.4")
 TOKEN_ENV = "ECLEAN_VELOCITY_SMOKE_TOKEN"
 INITIAL_LOCAL, EDITED_LOCAL, FIRST_POLICY, SECOND_POLICY = 777, 888, 432, 543
 POLL_SECONDS = 5
+BACKEND_MOTD = "EClean test backend (loopback only)"
+PROXY_MOTD = "EClean test proxy (loopback only)"
 FLAGS = "drop: {enabled: false}\nliving: {enabled: false}\nchunkDensity: {enabled: false}\ntrashcan: {enabled: false}\n"
 ALLOW = "mode: allowlist\nservers: [lobby]\n"
 DENY = "mode: denylist\nservers: [lobby]\n"
@@ -46,8 +50,8 @@ FATAL = re.compile(
     r"VerifyError|UnsupportedClassVersionError|Failed to bind|FAILED TO BIND"
 )
 
-def load_smoke(name: str):
-    spec = importlib.util.spec_from_file_location(f"{name}_smoke", Path(__file__).with_name(f"{name}-smoke.py"))
+def load_script(name: str):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), Path(__file__).with_name(f"{name}.py"))
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -55,8 +59,9 @@ def load_smoke(name: str):
 
 
 # Reuse the release compatibility smokes' artifact selection and production mod verifier.
-paper_smoke = load_smoke("paper")
-mod_smoke = load_smoke("mod")
+paper_smoke = load_script("paper-smoke")
+mod_smoke = load_script("mod-smoke")
+minecraft_status = load_script("minecraft-status")
 
 
 def write(path: Path, text: str) -> None:
@@ -92,6 +97,67 @@ class NoServerRedirects(HTTPRedirectHandler):
             raise RuntimeError("Unexpected redirect from pinned server download")
 
 
+PURPUR_RANGE_BYTES = 8 * 1024 * 1024
+PURPUR_DOWNLOAD_SECONDS = 270
+
+
+def download_purpur(opener, url: str, headers: dict, download, size: int) -> None:
+    """Resume interrupted Purpur transfers within this invocation's unique partial file."""
+    deadline = time.monotonic() + PURPUR_DOWNLOAD_SECONDS
+    stalled = 0
+    # Allow the expected number of chunks plus a bounded number of interrupted requests.
+    for _ in range((size + PURPUR_RANGE_BYTES - 1) // PURPUR_RANGE_BYTES + 12):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        start = download.tell()
+        stop = min(start + PURPUR_RANGE_BYTES, size)
+        request = Request(url, headers={**headers, "Accept-Encoding": "identity", "Range": f"bytes={start}-{stop - 1}"})
+        try:
+            source = opener.open(request, timeout=min(20, remaining))
+        except HTTPError as error:
+            error.close()
+            if error.code not in (408, 429) and not 500 <= error.code <= 599:
+                raise
+        except (OSError, HTTPException):
+            pass
+        else:
+            with source:
+                ranges = source.headers.get_all("Content-Range", [])
+                if start == 0 and source.status == 200:
+                    require(not ranges, "Unexpected Purpur Content-Range on full response")
+                    stop = size
+                else:
+                    require(source.status == 206 and ranges == [f"bytes {start}-{stop - 1}/{size}"],
+                            f"Unexpected Purpur download range at byte {start}")
+                lengths = source.headers.get_all("Content-Length", [])
+                require(not lengths or lengths == [str(stop - start)], "Unexpected Purpur download Content-Length")
+                encodings = source.headers.get_all("Content-Encoding", [])
+                require(not encodings or [value.lower() for value in encodings] == ["identity"],
+                        "Unexpected Purpur download Content-Encoding")
+                # read1 returns buffered partial progress instead of waiting for the whole block.
+                while time.monotonic() < deadline:
+                    offset = download.tell()
+                    try:
+                        piece = source.read1(min(256 * 1024, stop - offset + 1))
+                    except (OSError, HTTPException):
+                        require(offset < stop, f"Purpur download failed while finishing its response at byte {offset}")
+                        break
+                    if not piece:
+                        if offset == size and time.monotonic() < deadline:
+                            return
+                        break
+                    require(offset + len(piece) <= stop, "Purpur response body exceeded its expected size")
+                    download.write(piece)
+        if download.tell() == start:
+            stalled += 1
+            require(stalled < 3, f"Purpur download made no progress after three requests at byte {start}")
+            time.sleep(min(stalled, max(0, deadline - time.monotonic())))
+        else:
+            stalled = 0
+    raise RuntimeError(f"Purpur download exceeded its time or retry budget at byte {download.tell()}/{size}")
+
+
 def pinned_server(pin: dict, local_fallback: Path, offline: bool, *, platform: str, version: str) -> Path:
     name, sha, url = pin["filename"], pin["sha256"], pin["url"]
     build = pin["build"]
@@ -120,13 +186,18 @@ def pinned_server(pin: dict, local_fallback: Path, offline: bool, *, platform: s
     if offline:
         raise FileNotFoundError(f"Missing pinned {name}; seed {primary} or omit --offline")
     primary.parent.mkdir(parents=True, exist_ok=True)
-    request = Request(url, headers={"User-Agent": "EClean-velocity-sync-smoke (https://github.com/MeowCat-Team/EClean-modern)"})
+    headers = {"User-Agent": "EClean-velocity-sync-smoke (https://github.com/MeowCat-Team/EClean-modern)"}
+    opener = build_opener(NoServerRedirects())
     # Unique partial files also permit independent platforms to prime the same cache.
     with tempfile.NamedTemporaryFile(dir=primary.parent, suffix=".part", delete=False) as download:
         partial = Path(download.name)
         try:
-            with download, build_opener(NoServerRedirects()).open(request, timeout=120) as source:
-                shutil.copyfileobj(source, download)
+            with download:
+                if platform == "purpur":
+                    download_purpur(opener, url, headers, download, pin["size"])
+                else:
+                    with opener.open(Request(url, headers=headers), timeout=120) as source:
+                        shutil.copyfileobj(source, download)
             verify(partial)
             partial.replace(primary)
         finally:
@@ -371,7 +442,9 @@ def setup_proxy(directory: Path, server: Path, artifact: Path, proxy_port: int, 
         config_version = tomllib.loads(jar.read("default-velocity.toml").decode("utf-8"))["config-version"]
     write(directory / "velocity.toml", (
         f'config-version = "{config_version}"\nbind = "127.0.0.1:{proxy_port}"\n'
+        f'motd = "{PROXY_MOTD}"\n'
         'online-mode = false\nplayer-info-forwarding-mode = "NONE"\nforwarding-secret-file = "forwarding.secret"\n'
+        '[ping-passthrough]\nversion = false\ndescription = false\n'
         f'[servers]\nlobby = "127.0.0.1:{backend_port}"\ntry = ["lobby"]\n'
         '[forced-hosts]\n[advanced]\nlog-command-executions = false\n[query]\nenabled = false\n'
     ))
@@ -404,6 +477,7 @@ def setup_backend(directory: Path, platform: str, backend_port: int, sync_port: 
     write(directory / "eula.txt", "eula=true\n")
     write(directory / "server.properties", (
         f"online-mode=false\nserver-ip=127.0.0.1\nserver-port={backend_port}\n"
+        f"motd={BACKEND_MOTD}\n"
         "enable-query=false\nenable-rcon=false\nuse-native-transport=false\n"
         "level-name=smoke-world\nlevel-type=minecraft:flat\n"
         'generator-settings={"biome":"minecraft:plains","layers":[{"block":"minecraft:bedrock","height":1},'
@@ -426,6 +500,31 @@ def setup_backend(directory: Path, platform: str, backend_port: int, sync_port: 
 def proxy_ready(console: Console, proxy_port: int, sync_port: int) -> None:
     console.wait(rf"EClean backend pull is listening via HTTP at /?127\.0\.0\.1:{sync_port}\b", 90)
     console.wait(rf"Listening on /?127\.0\.0\.1:{proxy_port}\b", 90)
+
+
+def enable_status_forwarding(directory: Path) -> None:
+    path = directory / "velocity.toml"
+    config = path.read_text(encoding="utf-8")
+    disabled = "[ping-passthrough]\nversion = false\ndescription = false\n"
+    require(config.count(disabled) == 1, "Missing disabled proxy status fixture settings")
+    write(path, config.replace(disabled, "[ping-passthrough]\nversion = true\ndescription = true\n", 1))
+
+
+def verify_status(port: int, protocol: int, motd: str) -> dict:
+    # Readiness logs can precede the first status response by a tick. Bound retries;
+    # a version mismatch is not retried or accepted as a successful negotiation.
+    deadline = time.monotonic() + 15
+    while True:
+        try:
+            reply = minecraft_status.probe_status(port, protocol, description=motd)
+            break
+        except minecraft_status.StatusError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.5)
+    require(reply["version"]["protocol"] == protocol,
+            f"Minecraft status advertises protocol {reply['version']['protocol']}, expected {protocol}")
+    return reply["version"]
 
 
 def backend_ready(console: Console, platform: str, game: str, backend_port: int) -> None:
@@ -500,6 +599,7 @@ def exercise(args: argparse.Namespace, pins: dict, game: str, scratch: Path, rep
     data = setup_backend(backend_dir, platform, backend_port, sync_port)
     editable, cache = data / "config/normal/config.yml", data / "sync-cache.json"
     checks = report["checks"]
+    protocol = pins["minecraft-protocols"][game] if platform not in MODS else None
     proxy_cmd = jar_command(proxy_jar, "512M", f"-Dlog4j.configurationFile={(proxy_dir / 'console-log4j2.xml').as_uri()}")
     if platform in MODS:
         backend_cmd, bundle = mod_launch(args, backend_dir, game)
@@ -552,11 +652,17 @@ def exercise(args: argparse.Namespace, pins: dict, game: str, scratch: Path, rep
         if platform in MODS:
             report["production"] = verify_mods(backend.lines)
         checks.append("packaged_artifact_and_verified_runtime")
+        if protocol is not None:
+            report["minecraft_status"] = {"backend": verify_status(backend_port, protocol, BACKEND_MOTD)}
+            checks.append("native_backend_java_status_and_pong")
         verify_effective(backend, INITIAL_LOCAL)
         require(not cache.exists(), "A fresh backend already had a managed snapshot")
         checks.append("local_policy_before_first_publication")
         with proxy_run("proxy.log") as proxy:
             proxy_ready(proxy, proxy_port, sync_port)
+            if protocol is not None:
+                report["minecraft_status"]["velocity"] = verify_status(proxy_port, protocol, PROXY_MOTD)
+                checks.append("native_velocity_java_status_and_pong")
             publish(proxy, 1, review=(r"Targets: lobby\b",))
             verify_applied(proxy, backend, cache, 1, FIRST_POLICY)
             checks.append("authenticated_publication_and_applied_report_without_players")
@@ -577,8 +683,15 @@ def exercise(args: argparse.Namespace, pins: dict, game: str, scratch: Path, rep
             await_status(proxy, r"lobby: excluded, target none, applied 3\b")
         # Reopen the original archive. Observations reset on restart, so seeing applied 3
         # under exclusion proves the stopped/started proxy actually heard another backend poll.
+        if protocol is not None:
+            enable_status_forwarding(proxy_dir)
         with proxy_run("proxy-restart.log") as proxy:
             proxy_ready(proxy, proxy_port, sync_port)
+            if protocol is not None:
+                routed = verify_status(proxy_port, protocol, BACKEND_MOTD)
+                require(routed == report["minecraft_status"]["backend"], "Forwarded status did not come from the tested backend")
+                report["minecraft_status"]["routed"] = routed
+                checks.append("velocity_forwarded_backend_motd_and_version")
             await_status(proxy, r"lobby: excluded, target none, applied 3\b.*last check")
             verify_cache(cache, 3, FIRST_POLICY)
             verify_effective(backend, FIRST_POLICY)
@@ -633,6 +746,9 @@ def main() -> None:
     game = args.minecraft or pins["defaults"][args.platform]
     allowed = MOD_GAMES if args.platform in MODS else pins[args.platform]
     if game not in allowed:
+        reason = pins.get("unavailable", {}).get(args.platform, {}).get(game)
+        if reason == "no_official_build":
+            parser.error(f"No official {args.platform} build is published for Minecraft {game}; cannot run this combination.")
         parser.error(f"No {args.platform} fixture for Minecraft {game}; use one of: {', '.join(allowed)}")
     WORK.mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix=f"{args.platform}-{game}-", dir=WORK))

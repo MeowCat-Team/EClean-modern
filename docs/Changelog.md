@@ -7,6 +7,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.4.0-beta.3
+
+**Universal JAR · Minecraft 1.21.5–26.4**
+
+- Install the same Java 25 plugin JAR on Paper, Folia, and Purpur backends and on Velocity 4.4.2. All 30 available official server combinations passed live status forwarding and configuration sync checks.
+- Official builds are unavailable for Paper `26.1`; Folia `1.21.7`, `1.21.9`, `1.21.10`, `26.1`, `26.1.1`, and `26.4`; and Purpur `26.1` and `26.1.1`. Velocity forwards server-list status from vanilla `26.1`, but there is no official `26.1` backend build that can load EClean.
+- Modrinth lists exact game versions per platform; the Universal JAR is identical across those listings. Fabric and NeoForge still use separate JARs per Minecraft version.
+
 ## 0.4.0-beta.2
 
 - **Universal Java 25 plugin**: `EClean-Modern-0.4.0-beta.2-universal.jar` replaces the separate Paper and Velocity JARs. Install the same file on Paper, Folia, and Purpur backends and on the Velocity proxy. Velocity only manages rules; cleanup still happens on the backends.

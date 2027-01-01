@@ -13,38 +13,26 @@ jobs:
   build:
     runs-on: ubuntu-latest
     outputs:
-      paper-matrix: ${{ steps.compatibility.outputs.matrix }}
+      paper-matrix: ${{ steps.compatibility.outputs.paper-matrix }}
+      sync-matrix: ${{ steps.compatibility.outputs.sync-matrix }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Read Paper compatibility matrix
+      - name: Read packaged plugin compatibility matrices
         id: compatibility
         run: |
           python3 - <<'PY'
-          import json, os, re
+          import json, os
           from pathlib import Path
           from runpy import run_path
+          metadata = run_path(".github/scripts/plugin-compatibility.py")["plugin_compatibility"](Path("."))
           smoke = run_path(".github/scripts/paper-smoke.py")
           root = Path(".")
           artifact = smoke["universal_artifact"](root, smoke["project_version"](root))
-          data = json.loads(Path("paper/compatibility.json").read_text(encoding="utf-8"))
-          versions = data["versions"]
-          assert data["java"] == 25 and versions, "Paper compatibility requires Java 25 and version pins"
-          for entry in versions:
-              assert re.fullmatch(r"\d+(?:\.\d+){1,2}", entry["minecraft"]), "Invalid Minecraft version"
-              assert type(entry["build"]) is int and entry["build"] > 0, "Invalid Paper build"
-              assert entry["channel"] in {"STABLE", "ALPHA", "BETA"}, "Unapproved Paper channel"
-              assert re.fullmatch(r"[a-f0-9]{64}", entry["sha256"]), "Invalid Paper SHA-256"
-          names = [entry["minecraft"] for entry in versions]
-          assert len(names) == len(set(names)), "Duplicate Minecraft version"
-          assert names == sorted(names, key=lambda value: tuple(map(int, value.split(".")))), "Versions must be ordered"
-          assert (names[0], names[-1]) == (data["minimum"], data["maximum"]), "Compatibility bounds differ from version pins"
-          descriptor = Path("paper/src/main/resources/plugin.yml").read_text(encoding="utf-8")
-          declared = re.search(r"(?m)^api-version:\s*['\"]?([^'\"\s]+)", descriptor)
-          assert declared and declared.group(1) == data["minimum"], "Plugin api-version differs from the tested minimum"
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write("matrix=" + json.dumps({"include": versions}, separators=(",", ":")) + "\n")
+              for key in ("paper", "sync"):
+                  output.write(f"{key}-matrix=" + json.dumps(metadata[key], separators=(",", ":")) + "\n")
               output.write(f"plugin-path={artifact.as_posix()}\n")
           PY
 
@@ -121,8 +109,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        backend: [paper, folia, purpur]
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.build.outputs.sync-matrix) }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -143,13 +131,14 @@ jobs:
         timeout-minutes: 12
         env:
           BACKEND: ${{ matrix.backend }}
-        run: python3 .github/scripts/velocity-sync-smoke.py "$BACKEND"
+          MINECRAFT_VERSION: ${{ matrix.minecraft }}
+        run: python3 .github/scripts/velocity-sync-smoke.py "$BACKEND" --minecraft "$MINECRAFT_VERSION"
 
       - name: Upload configuration synchronization logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: EClean-Universal-sync-${{ matrix.backend }}
+          name: EClean-Universal-sync-${{ matrix.backend }}-${{ matrix.minecraft }}
           path: |
             .local/velocity-sync-e2e/*/*.log
             .local/velocity-sync-e2e/*/smoke-report.json

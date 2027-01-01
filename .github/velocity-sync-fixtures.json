@@ -1,4 +1,20 @@
 {
+  "games": ["1.21.5", "1.21.6", "1.21.7", "1.21.8", "1.21.9", "1.21.10", "1.21.11", "26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4"],
+  "minecraft-protocols": {
+    "1.21.5": 770,
+    "1.21.6": 771,
+    "1.21.7": 772,
+    "1.21.8": 772,
+    "1.21.9": 773,
+    "1.21.10": 773,
+    "1.21.11": 774,
+    "26.1": 775,
+    "26.1.1": 775,
+    "26.1.2": 775,
+    "26.2": 776,
+    "26.3": 777,
+    "26.4": 778
+  },
   "defaults": {
     "paper": "26.1.2",
     "folia": "26.1.2",
@@ -14,28 +30,62 @@
     "sha256": "14b79bd5d7fb75217d5933ba5582e41b4dcaf67a16e428c6969970430a214b7d"
   },
   "paper": {
+    "1.21.5": {"build": 114, "channel": "ALPHA", "filename": "paper-1.21.5-114.jar", "url": "https://fill-data.papermc.io/v1/objects/2ae6ae22adf417699746e0f89fc2ef6cb6ee050a5f6608cee58f0535d60b509e/paper-1.21.5-114.jar", "sha256": "2ae6ae22adf417699746e0f89fc2ef6cb6ee050a5f6608cee58f0535d60b509e"},
+    "1.21.6": {"build": 48, "channel": "STABLE", "filename": "paper-1.21.6-48.jar", "url": "https://fill-data.papermc.io/v1/objects/35e2dfa66b3491b9d2f0bb033679fa5aca1e1fdf097e7a06a80ce8afeda5c214/paper-1.21.6-48.jar", "sha256": "35e2dfa66b3491b9d2f0bb033679fa5aca1e1fdf097e7a06a80ce8afeda5c214"},
+    "1.21.7": {"build": 32, "channel": "STABLE", "filename": "paper-1.21.7-32.jar", "url": "https://fill-data.papermc.io/v1/objects/83838188699cb2837e55b890fb1a1d39ad0710285ed633fbf9fc14e9f47ce078/paper-1.21.7-32.jar", "sha256": "83838188699cb2837e55b890fb1a1d39ad0710285ed633fbf9fc14e9f47ce078"},
+    "1.21.8": {"build": 60, "channel": "STABLE", "filename": "paper-1.21.8-60.jar", "url": "https://fill-data.papermc.io/v1/objects/8de7c52c3b02403503d16fac58003f1efef7dd7a0256786843927fa92ee57f1e/paper-1.21.8-60.jar", "sha256": "8de7c52c3b02403503d16fac58003f1efef7dd7a0256786843927fa92ee57f1e"},
+    "1.21.9": {"build": 59, "channel": "ALPHA", "filename": "paper-1.21.9-59.jar", "url": "https://fill-data.papermc.io/v1/objects/aec002e77c7566e49494fdf05430b96078ffd1d7430e652d4f338fef951e7a10/paper-1.21.9-59.jar", "sha256": "aec002e77c7566e49494fdf05430b96078ffd1d7430e652d4f338fef951e7a10"},
+    "1.21.10": {"build": 130, "channel": "STABLE", "filename": "paper-1.21.10-130.jar", "url": "https://fill-data.papermc.io/v1/objects/158703f75a26f842ea656b3dc6d75bf3d1ec176b97a2c36384d0b80b3871af53/paper-1.21.10-130.jar", "sha256": "158703f75a26f842ea656b3dc6d75bf3d1ec176b97a2c36384d0b80b3871af53"},
+    "1.21.11": {"build": 132, "channel": "STABLE", "filename": "paper-1.21.11-132.jar", "url": "https://fill-data.papermc.io/v1/objects/5ffef465eeeb5f2a3c23a24419d97c51afd7dbb4923ff42df9a3f58bba1ccfba/paper-1.21.11-132.jar", "sha256": "5ffef465eeeb5f2a3c23a24419d97c51afd7dbb4923ff42df9a3f58bba1ccfba"},
+    "26.1.1": {"build": 29, "channel": "ALPHA", "filename": "paper-26.1.1-29.jar", "url": "https://fill-data.papermc.io/v1/objects/43d08ed52c7af4e9f72769122501a5c15f99c7ace0c428a3eef040fd3f6fdbc5/paper-26.1.1-29.jar", "sha256": "43d08ed52c7af4e9f72769122501a5c15f99c7ace0c428a3eef040fd3f6fdbc5"},
     "26.1.2": {
       "build": 74,
+      "channel": "STABLE",
       "filename": "paper-26.1.2-74.jar",
       "url": "https://fill-data.papermc.io/v1/objects/1d70b1dab9cf4a6de615209a536f3a45a2186240253c428213ce2188ab95e5f7/paper-26.1.2-74.jar",
       "sha256": "1d70b1dab9cf4a6de615209a536f3a45a2186240253c428213ce2188ab95e5f7"
-    }
+    },
+    "26.2": {"build": 129, "channel": "STABLE", "filename": "paper-26.2-129.jar", "url": "https://fill-data.papermc.io/v1/objects/b1d8f6bfa1b6101fa8e947b53041cb3bdf5540e7b83b6547ca19ba7edefeb083/paper-26.2-129.jar", "sha256": "b1d8f6bfa1b6101fa8e947b53041cb3bdf5540e7b83b6547ca19ba7edefeb083"},
+    "26.3": {"build": 169, "channel": "BETA", "filename": "paper-26.3-169.jar", "url": "https://fill-data.papermc.io/v1/objects/185d9f4267afca48959d6a56150cf8803b6645aee10de3ed147df7ab1ff781fb/paper-26.3-169.jar", "sha256": "185d9f4267afca48959d6a56150cf8803b6645aee10de3ed147df7ab1ff781fb"},
+    "26.4": {"build": 65, "channel": "ALPHA", "filename": "paper-26.4-65.jar", "url": "https://fill-data.papermc.io/v1/objects/f0904dab9d0c12cf3880fb95021337aa1a0d58ac77c3474c14b7df60d17b414f/paper-26.4-65.jar", "sha256": "f0904dab9d0c12cf3880fb95021337aa1a0d58ac77c3474c14b7df60d17b414f"}
   },
   "folia": {
+    "1.21.5": {"build": 12, "channel": "ALPHA", "filename": "folia-1.21.5-12.jar", "url": "https://fill-data.papermc.io/v1/objects/ebeb8f2f9e97fd972c89ebc276bc547c6194c6542d3a1884e3cfef7228f69cdb/folia-1.21.5-12.jar", "sha256": "ebeb8f2f9e97fd972c89ebc276bc547c6194c6542d3a1884e3cfef7228f69cdb"},
+    "1.21.6": {"build": 6, "channel": "STABLE", "filename": "folia-1.21.6-6.jar", "url": "https://fill-data.papermc.io/v1/objects/917a8abaa542c1d0ef0e969693e227a7bfe1c42e671aaa806309e00a64efc234/folia-1.21.6-6.jar", "sha256": "917a8abaa542c1d0ef0e969693e227a7bfe1c42e671aaa806309e00a64efc234"},
+    "1.21.8": {"build": 6, "channel": "STABLE", "filename": "folia-1.21.8-6.jar", "url": "https://fill-data.papermc.io/v1/objects/233843cfd5001b6f658fcab549178d694cc37f0277d004ea295de0a94c57278f/folia-1.21.8-6.jar", "sha256": "233843cfd5001b6f658fcab549178d694cc37f0277d004ea295de0a94c57278f"},
+    "1.21.11": {"build": 14, "channel": "STABLE", "filename": "folia-1.21.11-14.jar", "url": "https://fill-data.papermc.io/v1/objects/f52c408490a0225611e67907a3ca19f7e6da2c6bc899e715d5f46844e7103c39/folia-1.21.11-14.jar", "sha256": "f52c408490a0225611e67907a3ca19f7e6da2c6bc899e715d5f46844e7103c39"},
     "26.1.2": {
       "build": 8,
+      "channel": "STABLE",
       "filename": "folia-26.1.2-8.jar",
       "url": "https://fill-data.papermc.io/v1/objects/607afd1c3320008e1ffd2eaee6780ace4419d5f8c527b75e79f259be79ebf57b/folia-26.1.2-8.jar",
       "sha256": "607afd1c3320008e1ffd2eaee6780ace4419d5f8c527b75e79f259be79ebf57b"
-    }
+    },
+    "26.2": {"build": 7, "channel": "BETA", "filename": "folia-26.2-7.jar", "url": "https://fill-data.papermc.io/v1/objects/128a634192261cd38bb4a5dc54075018a0f896fd6c6f529e37dca6e99e32b3b3/folia-26.2-7.jar", "sha256": "128a634192261cd38bb4a5dc54075018a0f896fd6c6f529e37dca6e99e32b3b3"},
+    "26.3": {"build": 31, "channel": "STABLE", "filename": "folia-26.3-31.jar", "url": "https://fill-data.papermc.io/v1/objects/c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e/folia-26.3-31.jar", "sha256": "c6c4db65d72cad13f3c6b3ebb994298c787db4b71e849ce44153876b349a086e"}
   },
   "purpur": {
+    "1.21.5": {"build": 2450, "filename": "purpur-1.21.5-2450.jar", "url": "https://api.purpurmc.org/v2/purpur/1.21.5/2450/download", "sha256": "2a2fd9b54d21a7bb6101afbe7c940fb286372e1a52c6dcfab209509ed558999d", "size": 54289044},
+    "1.21.6": {"build": 2465, "filename": "purpur-1.21.6-2465.jar", "url": "https://api.purpurmc.org/v2/purpur/1.21.6/2465/download", "sha256": "65d7d50c226c20ebdbfebd0eb6a48fcfa712d6cc07cb39f7943f328ec495691c", "size": 55503473},
+    "1.21.7": {"build": 2477, "filename": "purpur-1.21.7-2477.jar", "url": "https://api.purpurmc.org/v2/purpur/1.21.7/2477/download", "sha256": "35ad2632e17f1d0e78496e61074b71e23d3180e6eb8f5c3fa978909b681c043e", "size": 55631121},
+    "1.21.8": {"build": 2497, "filename": "purpur-1.21.8-2497.jar", "url": "https://api.purpurmc.org/v2/purpur/1.21.8/2497/download", "sha256": "dd7b227f2555601c39cec091df678275f0a81fa7ed68ce954ec4924bb4575c46", "size": 55669800},
+    "1.21.9": {"build": 2505, "channel": "EXPERIMENTAL", "filename": "purpur-1.21.9-2505.jar", "url": "https://api.purpurmc.org/v2/purpur/1.21.9/2505/download", "sha256": "53cd77c09870120fe74d4808ba54dd22c95b1f177d4e9db03ec1a6d0c43bafbd", "size": 56302847},
+    "1.21.10": {"build": 2535, "filename": "purpur-1.21.10-2535.jar", "url": "https://api.purpurmc.org/v2/purpur/1.21.10/2535/download", "sha256": "4159783677b08b6395782e6150cb28646c70ed988b7948c09e01aa5a5e90f548", "size": 57353083},
+    "1.21.11": {"build": 2568, "filename": "purpur-1.21.11-2568.jar", "url": "https://api.purpurmc.org/v2/purpur/1.21.11/2568/download", "sha256": "ee199511bf0a970ee8459fe3a351703fec37293f00bc2de1c5cb746c7e4acc34", "size": 57705084},
     "26.1.2": {
       "build": 2592,
       "filename": "purpur-26.1.2-2592.jar",
       "url": "https://api.purpurmc.org/v2/purpur/26.1.2/2592/download",
       "sha256": "d88e3826a7f3ad3cb4b07be02fc732ba732bf1a1b113d96b605e9f8d1d119608",
       "size": 55769351
-    }
+    },
+    "26.2": {"build": 2633, "filename": "purpur-26.2-2633.jar", "url": "https://api.purpurmc.org/v2/purpur/26.2/2633/download", "sha256": "41f7c0535c1cec47ede48d25c8d9bd7f053d4dc44f87293e5a007314dbcfc32c", "size": 67413040},
+    "26.3": {"build": 2662, "filename": "purpur-26.3-2662.jar", "url": "https://api.purpurmc.org/v2/purpur/26.3/2662/download", "sha256": "7de4b76859d6611764c250833d5f658166f8a756440c01a27904d2400cf7a1d3", "size": 58202754},
+    "26.4": {"build": 2667, "channel": "EXPERIMENTAL", "filename": "purpur-26.4-2667.jar", "url": "https://api.purpurmc.org/v2/purpur/26.4/2667/download", "sha256": "0a0720b1cb2f372c6f4c9019b390e5eb38fbfa30a222c6e79798ccd571733b03", "size": 58579711}
+  },
+  "unavailable": {
+    "paper": {"26.1": "no_official_build"},
+    "folia": {"1.21.7": "no_official_build", "1.21.9": "no_official_build", "1.21.10": "no_official_build", "26.1": "no_official_build", "26.1.1": "no_official_build", "26.4": "no_official_build"},
+    "purpur": {"26.1": "no_official_build", "26.1.1": "no_official_build"}
   }
 }
