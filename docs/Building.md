@@ -38,7 +38,7 @@ Modrinth version numbers and display names identify the platform and supported g
 | Artifact | Version number | Display name |
 | --- | --- | --- |
 | Paper/Folia | `<version>+paper.<minimum>-<maximum>` | `<version> (Paper / Folia, MC <minimum>-<maximum>)` |
-| Velocity | `<version>+velocity.<minecraft>` | `<version> (Velocity, MC <minecraft>)` |
+| Velocity | `<version>+velocity` | `<version> (Velocity)` |
 | Fabric | `<version>+fabric.<minecraft>` | `<version> (Fabric, MC <minecraft>)` |
 | NeoForge | `<version>+neoforge.<minecraft>` | `<version> (NeoForge, MC <minecraft>)` |
 

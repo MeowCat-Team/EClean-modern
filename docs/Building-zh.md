@@ -38,7 +38,7 @@ Modrinth 版本号与显示名称标注平台及支持的游戏版本：
 | 产物 | 版本号 | 显示名称 |
 | --- | --- | --- |
 | Paper/Folia | `<version>+paper.<minimum>-<maximum>` | `<version> (Paper / Folia, MC <minimum>-<maximum>)` |
-| Velocity | `<version>+velocity.<minecraft>` | `<version> (Velocity, MC <minecraft>)` |
+| Velocity | `<version>+velocity` | `<version> (Velocity)` |
 | Fabric | `<version>+fabric.<minecraft>` | `<version> (Fabric, MC <minecraft>)` |
 | NeoForge | `<version>+neoforge.<minecraft>` | `<version> (NeoForge, MC <minecraft>)` |
 
