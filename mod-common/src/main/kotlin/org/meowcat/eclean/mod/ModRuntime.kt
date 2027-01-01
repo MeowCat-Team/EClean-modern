@@ -1,5 +1,6 @@
 package org.meowcat.eclean.mod
 
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
@@ -24,7 +25,6 @@ import org.meowcat.eclean.feature.trashcan.TrashcanTicker
 import org.meowcat.eclean.lang.LanguageManager
 import org.meowcat.eclean.platform.execution.ChunkRef
 import org.meowcat.eclean.service.*
-import org.meowcat.eclean.util.RichText
 import org.meowcat.eclean.util.miniMessage
 import java.nio.file.Path
 import java.util.UUID
@@ -46,10 +46,10 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
     val configuration: ConfigurationManager = ConfigurationManager(
         loader = ConfigLoader(directory = { directory.toFile() }), language = language,
         activate = { configuredServices.activate(it) }, deactivate = { configuredServices.stop() },
-        onLoadFailure = { ECleanMod.logger.error("Configuration rejected; cleanup and recovery paused. Fix the files and run /eclean reload.", it) },
+        onLoadFailure = { ECleanMod.logger.error(consoleText("system.config_rejected"), it) },
     )
     private val config: () -> ConfigBundle = { configuration.current }
-    val messageProvider = ModMessageProvider(language)
+    private val entityNames = ModMessageProvider(language, null)
     val snapshots = StatusSnapshotService()
     val history = CleanupHistoryService()
     private val audit = CleanupAudit(history, snapshots)
@@ -80,11 +80,10 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
             TemporaryReturnEvent.ReturnFailed -> "command.teleport.return_failed"
             TemporaryReturnEvent.Busy -> "command.teleport.busy"
         }
-        send(ModPlayer(player, permissions), language[key])
+        sendKey(player, key)
     }
     val menus = ModMenuManager(server, config, language, scheduler, trashcan, statistics, denseCleanup,
         hasPermission, nativeText,
-        { (messageProvider.entityName(it) as? RichText)?.markup ?: miniMessage.escapeTags(it) },
         { done -> AuditedDenseCleanup(CleanupContext("menu"), environment).scanDenseEntries { entries ->
             done(entries.map { ModDenseEntry(it.chunk, it.entityType, it.amount) })
         } }, ::teleportChunk,
@@ -92,12 +91,14 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
             val ownWorld = ModWorldAccess.worldName(player.level()) == world
             val args = if (ownWorld && hasPermission(player, PermissionNode.ENTITY_SELF)) arrayOf("entity", type)
                 else arrayOf("entity", type, world)
-            entityCommandHandler(messageProvider, statistics)(ModPlayer(player, permissions), args)
+            val sender = ModPlayer.forCommand(player, permissions)
+            entityCommandHandler(ModMessageProvider(language, sender.locale), statistics)(sender, args)
         })
-    private val announcements = CleanupAnnouncementService(messages, serverInfo, { language["prefix"] },
-        { language.getOrNull("cleanup.countdown.$it") }, { config().cleanup.broadcastWhenNoPlayers })
-    private val chunkAlerts = ChunkAlertService(messages, serverInfo, permissions, { language["prefix"] },
-        { language.getOrNull("cleanup.alert.dense") })
+    private val announcements = CleanupAnnouncementService(messages, serverInfo, { locale -> language.getFor(locale, "prefix") },
+        { locale, seconds -> language.getOrNullFor(locale, "cleanup.countdown.$seconds") }, { config().cleanup.broadcastWhenNoPlayers },
+        countdownAvailable = { seconds -> language.hasAnyTranslation("cleanup.countdown.$seconds") })
+    private val chunkAlerts = ChunkAlertService(messages, serverInfo, permissions, { locale -> language.getFor(locale, "prefix") },
+        { locale -> language.getOrNullFor(locale, "cleanup.alert.dense") }, entityNames::entityName)
     val coordinator: CleanupBatchCoordinator = CleanupBatchCoordinator(worlds::worldNames, config, object : CleanupBatchOperations {
         override fun drops(world: String, dryRun: Boolean, context: CleanupContext, done: (DropCleanupResult) -> Unit) =
             drop(context).cleanWorld(world, dryRun, done)
@@ -106,7 +107,9 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
         override fun dense(world: String, dryRun: Boolean, context: CleanupContext, done: (ChunkDensityResult) -> Unit) =
             AuditedDenseCleanup(context, environment).cleanWorld(world, dryRun, done)
     }, snapshots, { cleanupTicker.reset() },
-        { summary, worldNames -> announcements.announceFinish(formatCleanupSummary(summary, worldNames, false, ::translate)) },
+        { summary, worldNames -> announcements.announceFinish { locale ->
+            formatCleanupSummary(summary, worldNames, false) { key, values -> translate(locale, key, values) }
+        } },
         chunkAlerts::alert, ::debug)
     val cleanupCommands = DefaultCleanupCommandService(environment, serverInfo, worlds,
         { worlds.findWorld(it) != null },
@@ -117,7 +120,7 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
     private val trashTicker = TrashcanTicker(scheduler, snapshots, config, trashcan::expireEntries,
         trashcan::earliestDeadline, trashcan::refreshOpenMenus)
     private val statsAlerts = StatsAlertService(scheduler, statistics, serverInfo, permissions, messages, config,
-        { language["prefix"] }, { language[it] })
+        { locale -> language.getFor(locale, "prefix") }, { locale, key -> language.getFor(locale, key) }, entityNames::entityName)
     private val updates = ModUpdateService(this)
     private val configuredServices = ConfiguredServiceLifecycle(listOf(
         ManagedConfiguredService(cleanupTicker::start, cleanupTicker::stop),
@@ -134,7 +137,10 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
 
     fun load() {
         configuration.loadAll()
-        ECleanMod.logger.info("EClean Modern {} enabled; dimensions={}, config={}", loader.loaderName, worlds.worldNames(), directory)
+        if (configuration.ready) {
+            ECleanMod.logger.info("{} loader={}, dimensions={}, config={}", consoleText("system.started"),
+                loader.loaderName, worlds.worldNames(), directory)
+        }
     }
 
     fun tick() { if (!stopped) { scheduler.tick(); menus.tick() } }
@@ -148,10 +154,23 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
             (bundle.drop.enabled || bundle.living.enabled || bundle.chunkDensity.enabled)
     }
 
-    private fun translate(key: String, values: List<Pair<String, Any?>>): String = language.get(key, *values.toTypedArray())
+    private fun translate(locale: String?, key: String, values: List<Pair<String, Any?>>): String =
+        language.getFor(locale, key, *values.toTypedArray())
 
-    fun send(sender: CommonCommandSender, message: String) {
-        sender.sendMessage(miniMessage.deserialize("${language["prefix"]} $message"))
+    private fun consoleText(key: String, vararg arguments: Pair<String, Any?>): String =
+        PlainTextComponentSerializer.plainText().serialize(miniMessage.deserialize(language.get(key, *arguments)))
+
+    fun sendKey(sender: CommonCommandSender, key: String, vararg arguments: Pair<String, Any?>) {
+        val locale = sender.locale
+        val prefix = language.getFor(locale, "prefix")
+        val message = language.getFor(locale, key, *arguments)
+        sender.sendMessage(miniMessage.deserialize("$prefix $message"))
+    }
+
+    private fun sendKey(player: ServerPlayer, key: String) = server.onThread {
+        if (!stopped && server.playerList.getPlayer(player.uuid) === player && !player.isRemoved && !player.hasDisconnected()) {
+            sendKey(ModPlayer.forCommand(player, permissions), key)
+        }
     }
 
     private fun drop(context: CleanupContext): DropCleanupOperations {
@@ -177,17 +196,17 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
     }
 
     private fun teleportChunk(player: ServerPlayer, ref: ChunkRef, temporary: Boolean) {
-        if (!hasPermission(player, PermissionNode.SHOW_TELEPORT)) { send(ModPlayer(player, permissions), language["command.no_permission"]); return }
+        if (!hasPermission(player, PermissionNode.SHOW_TELEPORT)) { sendKey(player, "command.no_permission"); return }
         val world = worlds.findWorld(ref.world)
         val chunk = world?.chunkSource?.getChunkNow(ref.x, ref.z)
-        if (world == null || chunk == null) { send(ModPlayer(player, permissions), language["command.stats_collect_failed"]); return }
+        if (world == null || chunk == null) { sendKey(player, "command.stats_collect_failed"); return }
         val x = ref.x * 16 + 8
         val z = ref.z * 16 + 8
         val y = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z).toDouble()
         val location = CommonLocation(ref.world, x + 0.5, y, z + 0.5)
         if (temporary) temporaryReturns.teleportWithReturn(player, ModPosition(location, player.yRot, player.xRot), 600)
         else teleports.teleport(player, location).thenAccept { success ->
-            send(ModPlayer(player, permissions), language[if (success) "command.teleport.done" else "command.teleport.failed"])
+            sendKey(player, if (success) "command.teleport.done" else "command.teleport.failed")
         }
     }
 
@@ -195,13 +214,14 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
         configJobs.reload(profile) { outcome -> server.execute {
             if (stopped) return@execute
             when (outcome) {
-                is ConfigurationReloadResult.AlreadyActive -> send(sender, language["command.config.already", "profile" to outcome.profile.id])
-                is ConfigurationReloadResult.Applied -> send(sender, outcome.profile?.let {
-                    language["command.config.switched", "profile" to it.id] } ?: language["command.reload_done"])
+                is ConfigurationReloadResult.AlreadyActive -> sendKey(sender, "command.config.already", "profile" to outcome.profile.id)
+                is ConfigurationReloadResult.Applied -> outcome.profile?.let {
+                    sendKey(sender, "command.config.switched", "profile" to it.id)
+                } ?: sendKey(sender, "command.reload_done")
                 is ConfigurationReloadResult.Failed -> {
-                    val reason = outcome.error.cause?.message ?: outcome.error.message ?: outcome.error.javaClass.simpleName
-                    ECleanMod.logger.warn("Configuration rejected; previous settings remain active: {}", reason, outcome.error)
-                    send(sender, language["command.reload_failed", "reason" to reason])
+                    val rawReason = outcome.error.cause?.message ?: outcome.error.message ?: outcome.error.javaClass.simpleName
+                    ECleanMod.logger.warn(consoleText("command.reload_failed", "reason" to rawReason), outcome.error)
+                    sendKey(sender, "command.reload_failed", "reason" to configurationDetail(sender.locale, outcome.error, language))
                 }
             }
         } }
@@ -211,31 +231,40 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
         configJobs.inspect(diff) { result -> server.execute {
             if (stopped) return@execute
             result.onSuccess { report ->
-                if (!diff) send(sender, language["command.config.valid", "profile" to report.profile.id])
+                if (!diff) sendKey(sender, "command.config.valid", "profile" to report.profile.id)
+                else if (report.changes.isEmpty()) sendKey(sender, "command.config.diff_none")
                 else {
-                    send(sender, language["command.config.diff", "changes" to report.changes.joinToString(", ").ifEmpty { "-" }])
+                    sendKey(sender, "command.config.diff", "changes" to report.changes.joinToString(", "))
                     report.sections.forEach { change ->
-                        send(sender, language["command.config.diff_section", "section" to change.section.displayName])
-                        change.before.lines().forEach { send(sender, language["command.config.line", "line" to "- $it"]) }
-                        change.after.lines().forEach { send(sender, language["command.config.line", "line" to "+ $it"]) }
+                        sendKey(sender, "command.config.diff_section", "section" to change.section.displayName)
+                        change.before.lines().forEach { sendKey(sender, "command.config.line", "line" to "- $it") }
+                        change.after.lines().forEach { sendKey(sender, "command.config.line", "line" to "+ $it") }
                     }
                 }
-            }.onFailure { send(sender, language["command.config.invalid", "reason" to (it.message ?: it.javaClass.simpleName)]) }
+            }.onFailure { failure ->
+                sendKey(sender, "command.config.invalid", "reason" to configurationDetail(sender.locale, failure, language))
+            }
         } }
     }
 
-    private var lastDebug: String? = null
+    private var lastDebug: Pair<String, List<Pair<String, Any?>>>? = null
     private var lastDebugAt = 0L
-    private fun debug(message: String) {
+    private fun debug(key: String, arguments: List<Pair<String, Any?>>) {
         if (!config().global.debug && debuggers.isEmpty()) return
+        val event = key to arguments
         val now = System.currentTimeMillis()
-        if (message == lastDebug && now - lastDebugAt < config().global.debugCooldownMillis) return
-        lastDebug = message; lastDebugAt = now
-        if (config().global.debug) ECleanMod.logger.info(message)
-        val component = miniMessage.deserialize("${language["debug_prefix"]} ${miniMessage.escapeTags(message)}")
+        if (event == lastDebug && now - lastDebugAt < config().global.debugCooldownMillis) return
+        lastDebug = event; lastDebugAt = now
+        if (config().global.debug) ECleanMod.logger.info(consoleText(key, *arguments.toTypedArray()))
         debuggers.forEach { id ->
-            if (permissions.hasPermission(id, PermissionNode.DEBUG.node)) messages.sendPlayer(id, component)
-            else debuggers.remove(id)
+            messages.sendPlayerLocalized(id) { locale ->
+                if (!permissions.hasPermission(id, PermissionNode.DEBUG.node)) {
+                    debuggers.remove(id)
+                    return@sendPlayerLocalized null
+                }
+                val prefix = language.getFor(locale, "debug_prefix")
+                miniMessage.deserialize("$prefix ${translate(locale, key, arguments)}")
+            }
         }
     }
 
@@ -249,7 +278,7 @@ class ModRuntime(val server: MinecraftServer, val directory: Path, val loader: M
         menus.shutdown()
         scheduler.cancelAll()
         debuggers.clear()
-        ECleanMod.logger.info("EClean Modern {} stopped", loader.loaderName)
+        ECleanMod.logger.info("{} loader={}", consoleText("system.stopped"), loader.loaderName)
     }
 }
 

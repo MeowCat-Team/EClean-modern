@@ -13,7 +13,7 @@ object DespawnListener : Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun ItemDespawnEvent.onEvent() {
         val item = entity.itemStack
-        PL.services.messages.debug { "Item despawned: ${item.type.name}, world: ${entity.world.name}" }
+        PL.services.messages.debug("debug.item_despawned", "item" to item.type.name, "world" to entity.world.name)
         Config.current.trashcan.run {
             if (!enabled
                 || !despawnRecovery.enabled
@@ -21,7 +21,7 @@ object DespawnListener : Listener {
                 || !despawnRecovery.matchers.matches(item.type.name)
             ) return
         }
-        PL.services.messages.debug { "Trashcan recovery: ${item.type.name}, world: ${entity.world.name}" }
+        PL.services.messages.debug("debug.trash_recovery", "item" to item.type.name, "world" to entity.world.name)
         val accepted = try {
             PaperCommonItem(entity).transferTo(PL.services.trashcanManager::transferFrom)
         } catch (failure: Exception) {

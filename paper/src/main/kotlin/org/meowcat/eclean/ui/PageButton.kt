@@ -3,7 +3,7 @@ package org.meowcat.eclean.ui
 import org.bukkit.Material
 import org.bukkit.Sound
 import org.bukkit.entity.Player
-import org.meowcat.eclean.lang.MLang
+import org.meowcat.eclean.lang.PaperLanguage
 
 class PageButton(
     private val isNext: Boolean,
@@ -14,12 +14,13 @@ class PageButton(
     private val refresh: () -> Unit,
     private val name: String,
     private val lore: List<String>,
+    private val text: PaperLanguage,
 ) {
     private fun icon() = buildItemStack(
         if (hasPage()) Material.ARROW else Material.GRAY_DYE,
         name = name,
-        lore = listOf(MLang["menu.page.position", "page" to currentPage() + 1, "pages" to totalPages()], "") +
-            if (hasPage()) lore else MLang[if (isNext) "menu.page.last" else "menu.page.first"].lines(),
+        lore = listOf(text["menu.page.position", "page" to currentPage() + 1, "pages" to totalPages()], "") +
+            if (hasPage()) lore else text[if (isNext) "menu.page.last" else "menu.page.first"].lines(),
     )
 
     val button: UiButton = UiButton(

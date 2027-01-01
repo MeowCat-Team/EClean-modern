@@ -29,7 +29,8 @@ class ConfigDiagnosticsTest {
         assertEquals(20L, resolved.bundle.cleanup.intervalSeconds)
         assertEquals(15.0, resolved.bundle.drop.maxDistance)
         assertEquals(12.0, resolved.bundle.living.maxDistance)
-        assertTrue(resolved.sources.getValue("drop.maxDistance").contains("perWorld"))
+        assertEquals(ConfigurationSource.Path("perWorld.worlds.world.dropMaxDistance"), resolved.sources.getValue("drop.maxDistance"))
+        assertEquals(ConfigurationSource.ModuleEnabled("perWorld.worlds.world.enabled"), resolved.sources.getValue("enabled"))
         assertEquals(600L, bundle.cleanup.intervalSeconds)
     }
     @Test fun `explicit match mode takes precedence while legacy boolean remains compatible`() {

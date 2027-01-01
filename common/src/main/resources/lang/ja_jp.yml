@@ -1,0 +1,317 @@
+prefix: <gray>[<green>EClean</green>]</gray>
+debug_prefix: <gray>[<gold>ECleanDebug</gold>]</gray>
+
+common.hover.view_distribution: <gray>クリックでチャンクごとのエンティティ数を表示</gray>
+common.hover.view_world_status: <gray>クリックでこのワールドの統計を表示</gray>
+common.hover.view_chunk: <gray>クリックでこのチャンク内のエンティティを表示</gray>
+common.hover.tp: <gray>クリックでテレポート</gray>
+common.duration: "{hours}時間{minutes}分{seconds}秒"
+common.complete: "完了"
+common.incomplete: "未完了"
+
+debug.console_enable: |-
+  <white>デバッグメッセージを一時的に<green>有効</green>にしました。サーバーを再起動すると設定ファイルの指定に戻ります。このコマンドをもう一度実行すると<red>無効</red>になります。</white>
+  <gray>常に有効にするには、使用中の設定プロファイルの global.debug を true に設定してください。</gray>
+debug.console_disable: |-
+  <white>デバッグメッセージを一時的に<red>無効</red>にしました。サーバーを再起動すると設定ファイルの指定に戻ります。このコマンドをもう一度実行すると<green>有効</green>になります。</white>
+  <gray>常に無効にするには、使用中の設定プロファイルの global.debug を false に設定してください。</gray>
+debug.player_enable: <white>デバッグメッセージを<green>有効</green>にしました。このコマンドをもう一度実行すると<red>無効</red>になります。</white>
+debug.player_disable: <white>デバッグメッセージを<red>無効</red>にしました。このコマンドをもう一度実行すると<green>有効</green>になります。</white>
+debug.cleanup_batch: '一括クリーンアップの対象ワールド：{worlds}'
+debug.cleanup_batch_preview: '一括クリーンアップのプレビュー対象ワールド：{worlds}'
+debug.trash_collected: 'ゴミ箱にアイテムを {count} スタック回収しました。'
+debug.trash_cleared: 'ゴミ箱を空にしています。'
+debug.item_despawned: '消滅したアイテム：{item}、ワールド：{world}'
+debug.trash_recovery: 'ゴミ箱に回収するアイテム：{item}、ワールド：{world}'
+
+cleanup.countdown.60: "<gray><gold>1分</gold>後にクリーンアップを開始します。</gray>"
+cleanup.countdown.30: "<gray><gold>30秒</gold>後にクリーンアップを開始します。</gray>"
+cleanup.countdown.10: "<gray><gold>10秒</gold>後にクリーンアップを開始します。</gray>"
+cleanup.countdown.0: "<yellow>クリーンアップ中…</yellow>"
+cleanup.finish.drop: '<white>ドロップアイテムのエンティティを <gold>{total}</gold> 個検出し、そのうち <gold>{cleaned}</gold> 個を削除しました。</white>'
+cleanup.finish.living: '<white>生物エンティティを <gold>{total}</gold> 体検出し、そのうち <gold>{cleaned}</gold> 体を削除しました。</white>'
+cleanup.finish.chunk: '<white>密集していたエンティティを <gold>{cleaned}</gold> 体削除しました。</white>'
+cleanup.finish.world: '<white>ワールド {world} のクリーンアップが完了しました。削除数：ドロップアイテムのエンティティ {drop} 個、生物エンティティ {living} 体、密集していたエンティティ {dense} 体。</white>'
+cleanup.alert.entity: '<red>エンティティ数が増えすぎています：</red><white>ワールド {world} の {type} が {count} 体に達しました。</white>'
+cleanup.alert.dense: '<red>エンティティの密集を検出しました：</red><white>チャンク {chunk} 内の {entity} が {count} 体に達しました。</white>'
+cleanup.scope.worlds: "{count} ワールド"
+cleanup.summary.done: |-
+  <green>クリーンアップ完了</green> <dark_gray>·</dark_gray> <aqua>{scope}</aqua>
+    <gray>削除数：ドロップアイテムのエンティティ <gold>{drop}</gold> 個 <dark_gray>·</dark_gray> 生物エンティティ <gold>{living}</gold> 体 <dark_gray>·</dark_gray> 密集していたエンティティ <gold>{dense}</gold> 体</gray>
+cleanup.summary.preview: |-
+  <aqua>クリーンアップのプレビュー</aqua> <dark_gray>·</dark_gray> <aqua>{scope}</aqua>
+    <gray>削除予定数：ドロップアイテムのエンティティ <gold>{drop}</gold> 個 <dark_gray>·</dark_gray> 生物エンティティ <gold>{living}</gold> 体 <dark_gray>·</dark_gray> 密集しているエンティティ <gold>{dense}</gold> 体</gray>
+    <gray>プレビューのみです。エンティティは削除していません。</gray>
+cleanup.summary.partial: |-
+    <yellow>一部の処理が完了しませんでした。失敗：<red>{failed}</red> 件、スキップしたチャンクのスキャン：<gold>{skipped}</gold> 件。</yellow>
+    <gray>詳しくは <yellow>/eclean history</yellow> で確認できます。</gray>
+
+menu.dense.title: <gold>エンティティの密集検知</gold>
+menu.dense.item.name: <gold>{type}</gold>
+menu.dense.item.lore: |-
+  <white>数：{amount}</white>
+  <white>チャンク：{chunk}</white>
+  <green>左クリックでテレポート</green>
+  <yellow>右クリックで対象をプレビューし、確定後にクリーンアップ</yellow>
+menu.dense.prev.name: <gold>前のページ</gold>
+menu.dense.prev.lore: <white>クリックで前のページへ</white>
+menu.dense.next.name: <gold>次のページ</gold>
+menu.dense.next.lore: <white>クリックで次のページへ</white>
+menu.dense.temp.name: <gold>一時テレポート</gold>
+menu.dense.temp.lore: |-
+  <white>テレポートに成功すると、30秒後に元の場所に戻ります。</white>
+  <white>クリックで有効・無効を切り替えます。メニューを閉じると無効に戻ります。</white>
+  <white>現在の状態：{status}</white>
+menu.dense.temp.status.true: <green>有効</green>
+menu.dense.temp.status.false: <red>無効</red>
+menu.dense.clean: "<white>チャンク {chunk} 内の {type} をクリーンアップしました。削除：{count} 件、失敗：{failed} 件。</white>"
+menu.dense.confirm.title: <gold>密集エンティティのクリーンアップ確認</gold>
+menu.dense.confirm.target: <gold>クリーンアップの対象</gold>
+menu.dense.confirm.lore: |-
+  <white>チャンク：{chunk}</white>
+  <white>エンティティの種類：{type}（現在 {total} 体）</white>
+  <red>削除予定：{selected} 体</red>
+  <green>保護対象または上限内のため残す数：{retained} 体</green>
+  <gray>このワールドの密集判定ルールを使います。30秒以内に確定してください。</gray>
+  <gray>プレビューの対象だけを削除します。実行前に保護ルールを再確認します。</gray>
+menu.dense.confirm.accept: <red>左クリックでクリーンアップを実行</red>
+menu.dense.confirm.cancel: <green>キャンセルして戻る</green>
+menu.dense.nothing: <green>現在のルールで削除対象となるエンティティはありません。</green>
+menu.dense.unavailable: |-
+  <yellow>このプレビューは無効になりました。もう一度プレビューを開いてください。</yellow>
+  <gray>設定が変わったか、プレビューの有効期限が切れたか、クリーンアップが無効になったか、チャンクがアンロードされた可能性があります。</gray>
+
+menu.trashcan.title: <gold>共有ゴミ箱</gold>
+menu.trashcan.item.lore: |-
+  <white>合計：{amount} 個</white>
+  <green>左クリックで1個取り出す</green>
+  <green>右クリックで半スタック取り出す</green>
+  <green>Shift+左クリックで1スタック取り出す</green>
+menu.trashcan.item.expire: '<gray>残り時間：{expire}</gray>'
+menu.trashcan.prev.name: <gold>前のページ</gold>
+menu.trashcan.prev.lore: <white>クリックで前のページへ</white>
+menu.trashcan.next.name: <gold>次のページ</gold>
+menu.trashcan.next.lore: <white>クリックで次のページへ</white>
+menu.trashcan.category.name: <gold>カテゴリ</gold>
+menu.trashcan.category.all: <white>すべて</white>
+menu.trashcan.category.block: <white>ブロック</white>
+menu.trashcan.category.equipment: <white>装備</white>
+menu.trashcan.category.food: <white>食べ物</white>
+menu.trashcan.category.tool: <white>道具</white>
+menu.trashcan.category.misc: <white>その他</white>
+menu.trashcan.category.lore: |-
+  <gray>表示中のカテゴリ：{category}</gray>
+
+  <yellow>クリックでカテゴリを切り替え</yellow>
+
+  <gray>ゴミ箱内のアイテムはすべてのプレイヤーが取り出せます。</gray>
+  <gray>有効期限が切れたアイテムは削除されます。サーバー再起動時にゴミ箱は空になります。</gray>
+menu.trashcan.sort.name: <gold>並べ替え</gold>
+menu.trashcan.sort.count_desc: <white>個数が多い順</white>
+menu.trashcan.sort.name_asc: <white>アイテムID順</white>
+menu.trashcan.sort.time_asc: <white>残り時間が短い順</white>
+menu.trashcan.sort.lore: |-
+  <gray>現在の並び順：{sort}</gray>
+
+  <yellow>クリックで並び順を切り替え</yellow>
+
+  <gray>下のインベントリでアイテムをクリックするとゴミ箱に入れられます。</gray>
+  <white>左クリック：1個、右クリック：半分、Shift+左クリック：スタック全体。</white>
+menu.trashcan.search.name: <gold>検索</gold>
+menu.trashcan.search.dialog.lore: |-
+  <gray>アイテム名またはIDで検索できます。</gray>
+  <yellow>クリックで自分だけに表示される検索画面を開きます。</yellow>
+menu.trashcan.search.dialog.active: |-
+  <white>現在の絞り込み：{query}</white>
+  <gray>左クリックで解除 · 右クリックで編集</gray>
+menu.trashcan.search.dialog.title: <gold>ゴミ箱 · アイテム検索</gold>
+menu.trashcan.search.dialog.hint: <gray>Minecraftで設定している言語のアイテム名、またはID（例：minecraft:diamond）を入力してください。</gray>
+menu.trashcan.search.dialog.query: アイテム名またはID
+menu.trashcan.search.dialog.submit: 検索
+menu.trashcan.search.dialog.cancel: ゴミ箱に戻る
+menu.trashcan.search.dialog.retry: 検索条件を変更
+menu.trashcan.search.dialog.matches: <white>複数のアイテムが見つかりました。下から選んでください。</white>
+menu.trashcan.search.dialog.suggestions: <yellow>一致するものが見つかりません。お探しのアイテムはこの中にありますか？</yellow>
+menu.trashcan.search.dialog.not_found: <gray>ゴミ箱に該当するアイテムがありません。別の名前やIDでお試しください。</gray>
+menu.trashcan.search.dialog.empty: <gray>検索するアイテムの名前またはIDを入力してください。</gray>
+menu.trashcan.search.dialog.limited: <gray>先頭の数件だけを表示しています。目的のアイテムが見つからない場合は検索条件を絞ってください。</gray>
+menu.trashcan.deposit_failed: <red>アイテムをゴミ箱に入れられませんでした。しばらくしてからもう一度お試しください。</red>
+menu.trashcan.empty.name: <gray>表示するアイテムがありません</gray>
+menu.trashcan.empty.lore: |-
+  <gray>ゴミ箱が空か、絞り込み条件に一致するアイテムがありません。</gray>
+  <gray>カテゴリを変えるか、検索条件を解除してください。</gray>
+  <yellow>下のインベントリでアイテムをクリックするとゴミ箱に入れられます。</yellow>
+
+menu.page.position: "<gray><white>{page}</white> / <white>{pages}</white> ページ</gray>"
+menu.page.first: <gray>最初のページです</gray>
+menu.page.last: <gray>最後のページです</gray>
+menu.stats.title: <gold>エンティティ統計 - {world}</gold>
+menu.stats.item.name: <gold>{type}</gold>
+menu.stats.item.lore: |-
+  <white>ワールド：{world}</white>
+  <white>数：{count}</white>
+  <gray>クリックでチャンクごとのエンティティ数を表示</gray>
+menu.stats.item.lore_blocked: |-
+  <white>ワールド：{world}</white>
+  <white>数：{count}</white>
+  <gray>エンティティの分布を表示する権限がありません。</gray>
+
+command.no_permission: <red>このコマンドを使う権限がありません。</red>
+command.player_only: <red>このコマンドはプレイヤーのみ実行できます。</red>
+command.invalid.number: '<red>{number} は有効な数値ではありません。</red>'
+command.invalid.entity_type: <red><yellow>{type}</yellow> は有効なエンティティの種類ではありません。</red>
+command.invalid.world: <red>ワールド <yellow>{world}</yellow> は存在しません。</red>
+command.reload_done: <green>設定ファイルと言語ファイルを再読み込みしました。</green>
+command.reload_failed: '<red>設定を読み込めなかったため、変更前の設定を使用し続けます。原因：{reason}</red>'
+command.stats_collect_failed: <red>ワールドの統計を取得できませんでした。しばらくしてからもう一度お試しください。</red>
+
+command.trash_disable: <yellow>ゴミ箱機能は無効です。</yellow>
+command.trash_open: <green>ゴミ箱を開きました。</green>
+command.trash_clean_done: <green>ゴミ箱を空にしました。</green>
+command.trash_stats_empty: <gray>ゴミ箱は空です。</gray>
+command.trash_stats_header: <aqua>ゴミ箱のアイテム統計（{count} 種類）</aqua>
+command.trash_stats_line: '<white>{item} × {amount}</white> <gray>残り時間：{expire}</gray>'
+command.trash_never_expire: "有効期限なし（サーバー再起動時に削除）"
+command.trash_preview: "<white>ゴミ箱にアイテムが {count} 個あります。プレビューのみのため、ゴミ箱の中身は削除していません。</white>"
+command.trash_cleared: "<white>ゴミ箱を空にしました。アイテムを {count} 個削除しました。</white>"
+
+command.clean_done: <yellow>クリーンアップが終了しました。ワールドごとの詳しい結果は /eclean history で確認できます。</yellow>
+command.clean_dry_done: <green>プレビューが完了しました。エンティティは削除していません。</green>
+command.clean_dry_living: '<green>プレビュー：{worlds} ワールドで生物エンティティを <gold>{total}</gold> 体検出しました。うち <gold>{cleaned}</gold> 体が削除対象です。</green>'
+command.clean_dry_drop: '<green>プレビュー：{worlds} ワールドでドロップアイテムのエンティティを <gold>{total}</gold> 個検出しました。うち <gold>{cleaned}</gold> 個が削除対象です。</green>'
+command.clean_dry_chunk: '<green>プレビュー：{regions} か所で密集を検出しました。エンティティ <gold>{cleaned}</gold> 体が削除対象です。</green>'
+command.clean_world_result: '<green>エンティティを {total} 体検出し、うち {cleaned} 体を削除しました。</green>'
+command.clean_world_chunk_result: '<green>密集していたエンティティを {cleaned} 体削除しました。</green>'
+command.clean_result: |-
+  <green>クリーンアップ結果</green> <dark_gray>·</dark_gray> <gray>エンティティを <gold>{cleaned}</gold> 体削除</gray>
+  <gray>削除失敗：<red>{failed}</red> 件、スキップしたチャンクのスキャン：<yellow>{skipped}</yellow> 件、状態：{status}</gray>
+command.clean_preview_result: |-
+  <aqua>クリーンアップのプレビュー</aqua> <dark_gray>·</dark_gray> <gray>削除対象のエンティティ：<gold>{cleaned}</gold> 体</gray>
+  <gray>失敗：<red>{failed}</red> 件、スキップしたチャンクのスキャン：<yellow>{skipped}</yellow> 件、状態：{status}</gray>
+  <gray>プレビューのみです。エンティティは削除していません。</gray>
+
+command.status.header: <gold>サーバー全体の統計</gold>
+command.status.world: '<white>ワールド <gold>{world}</gold>：エンティティ {entities} 体、読み込み済みチャンク {chunks} 個（うち強制読み込み {force} 個）。</white>'
+command.status.total: '<white>サーバー全体のエンティティ数：<gold>{total}</gold> 体。</white>'
+command.history_empty: <gray>クリーンアップ履歴はまだありません。</gray>
+command.history_header: |-
+  <gold>最近のクリーンアップ履歴</gold>
+  <gray>クリーンアップはワールドとモジュールごとに記録されます。ドロップアイテムはエンティティ数、ゴミ箱はアイテムの個数で集計します。</gray>
+command.history_line: |-
+  <white>{time} [{source}/{kind}] 実行者：{actor}、ワールド：{world}、対象範囲：{scope}、設定リビジョン：{revision}、所要時間：{duration} ms、状態：{status}</white>
+  <gray>削除数：ドロップアイテムのエンティティ {drop} 個、生物エンティティ {living} 体、密集していたエンティティ {chunk} 体、ゴミ箱のアイテム {trash} 個。削除失敗：{failed} 件、スキップしたチャンクのスキャン：{skipped} 件。</gray>
+command.history.source.internal: 内部処理
+command.history.source.command: コマンド
+command.history.source.scheduled: 定期実行
+command.history.source.menu: メニュー
+command.history.kind.all: すべてのモジュール
+command.history.kind.drop: ドロップアイテム
+command.history.kind.living: 生物エンティティ
+command.history.kind.density: 密集エンティティ
+command.history.kind.trash: ゴミ箱
+command.history.unspecified: 指定なし
+command.top_header: <gold>数量ランキング（{type}）</gold>
+command.top.type.entity: エンティティの種類
+command.top.type.chunk: チャンク
+command.top_entity: '<white>{rank}. {type}：{count} 体</white>'
+command.top_chunk: '<white>{rank}. ワールド {world}（X: {x} Z: {z}）：エンティティ {count} 体</white>'
+command.players_header: <gold>{world}</gold>：{lines}
+command.player_location: '  <aqua>{player}</aqua><white>：X: {x} Y: {y} Z: {z}</white>'
+
+command.teleport.done: <green>テレポートしました。</green>
+command.teleport.temp: <green>テレポートしました。30秒後に直前の場所へ戻ります。</green>
+command.teleport.cover: <green>テレポートしました。30秒後に最初の一時テレポートを行う前の場所へ戻ります。</green>
+command.teleport.back: <green>テレポートする前の場所に戻りました。</green>
+command.teleport.failed: <red>テレポートに失敗しました。移動先とサーバーのテレポート制限を確認してください。</red>
+command.teleport.return_failed: <red>元の場所に戻れませんでした。戻り先は保存されています。サーバー再起動前に再ログインすると、帰還を再試行します。</red>
+command.teleport.busy: <yellow>テレポートの処理中です。少し待ってからもう一度お試しください。</yellow>
+
+command.stats.spacing: <gray>、</gray>
+command.stats.content: '<white>{type}：{count} 体</white>'
+command.stats.empty: <gray>条件に一致する統計が見つかりませんでした。</gray>
+command.stats.world: |-
+  <white>ワールド <green>{world}</green> の読み込み済みチャンク：{count} 個（うち強制読み込み {force} 個）。</white>
+  <aqua>エンティティ統計：</aqua>
+  {entity}
+command.stats.entity: |-
+  <white><yellow>{type}</yellow> のチャンクごとの分布：</white>
+  {entity}
+command.stats.entity_locations: |-
+  <white>このチャンク内の <yellow>{type}</yellow> の位置：</white>
+  {entity}
+command.stats.entity_location: '<white>{type} の座標：X: {x}、Y: {y}、Z: {z}</white>'
+
+command.usage.debug: <green>/eclean debug</green> <white>デバッグメッセージの有効・無効を切り替える</white>
+command.usage.reload: <green>/eclean reload</green> <white>設定ファイルと言語ファイルを再読み込みする</white>
+command.usage.trash: |-
+  <green>/eclean trash [open]</green> <white>共有ゴミ箱を開く</white>
+  <green>/eclean trash stats</green> <white>ゴミ箱内のアイテム数と残り時間を表示する</white>
+command.usage.players: <green>/eclean players</green> <white>オンラインのプレイヤーとその位置を表示する</white>
+command.usage.show: <green>/eclean show</green> <white>エンティティの密集検知メニューを開く</white>
+command.usage.stats: |-
+  <green>/eclean stats [world]</green> <white>現在または指定したワールドのエンティティとチャンクの統計を表示する</white>
+  <green>/eclean stats gui [world]</green> <white>統計メニューを開く。他のワールドを見るには stats.world 権限が必要</white>
+command.usage.entity: |-
+  <green>/eclean entity [type] [world] [min-count]</green> <white>チャンクごとのエンティティ数を表示する。min-count（既定値は0）を超えたチャンクのみ表示</white>
+  <green>/eclean entity [type] [world] [chunk-x] [chunk-z]</green> <white>指定したチャンク内のエンティティの座標を表示する</white>
+command.usage.clean: |-
+  <green>/eclean clean [all|entity|drop|chunk] [world] [--preview]</green> <white>すぐにクリーンアップする。--preview を付けるとエンティティを削除せずに結果を確認できる</white>
+  <gray>--preview は clean より後ならどこにでも指定できます。</gray>
+  <green>/eclean clean trash [--preview]</green> <white>共有ゴミ箱を空にする。--preview を付けるとアイテム数だけ確認できる</white>
+command.usage.status: |-
+  <green>/eclean status all</green> <white>サーバー全体の統計を表示する</white>
+  <green>/eclean status <world></green> <white>指定したワールドの統計を表示する</white>
+command.usage.history: <green>/eclean history [amount]</green> <white>最近のクリーンアップ履歴を表示する</white>
+command.usage.top: |-
+  <green>/eclean top entity|chunk [amount] [world]</green> <white>エンティティまたはチャンクを数の多い順に表示する。既定ではサーバー全体の上位10件を表示</white>
+  <gray>表示件数は1～100です。ワールドを指定するには、その前に件数を入力してください。例：/eclean top entity 10 world</gray>
+command.usage.teleport: '<green>/eclean tp <world> <x> <y> <z></green> <white>指定したワールドの座標にテレポートする</white>'
+command.usage.config: |-
+  <green>/eclean config show</green> <white>使用中の設定プロファイルとファイルのパスを表示する</white>
+  <green>/eclean config validate</green> <white>設定ファイルと言語ファイルにエラーがないか確認する</white>
+  <green>/eclean config diff</green> <white>ファイルの変更のうち、まだ反映されていないものを表示する</white>
+  <green>/eclean config effective [world]</green> <white>適用中のルールとその参照元を表示する</white>
+  <green>/eclean config profile normal|dev</green> <white>設定プロファイルを切り替えてすぐに再読み込みする</white>
+
+command.config.show: <gold>EClean 設定プロファイル</gold>
+command.config.current: '<white>使用中のプロファイル：<yellow>{profile}</yellow></white>'
+command.config.normal_path: '<white>normal の設定ファイル：<gray>{path}</gray></white>'
+command.config.dev_path: '<white>dev の設定ディレクトリ：<gray>{path}</gray></white>'
+command.config.switched: <green>設定プロファイルを <yellow>{profile}</yellow> に切り替え、再読み込みしました。</green>
+command.config.already: <yellow>設定プロファイル {profile} はすでに使用中です。</yellow>
+command.config.invalid_profile: '<red>無効な設定プロファイルです：{value}。normal または dev を指定してください。</red>'
+command.config.valid: "<green>{profile} の設定ファイルと言語ファイルに問題はありません。検証のみ行い、変更は反映していません。</green>"
+command.config.invalid: "<red>設定の検証に失敗しました：{reason}。現在の設定は変更されていません。</red>"
+command.config.diff: "<yellow>設定ファイルと適用中の設定の差分：{changes}。これらの変更はまだ反映されていません。</yellow>"
+command.config.diff_none: <green>設定ファイルと適用中の設定は一致しています。</green>
+command.config.diff_section: "<gold>{section}：- は適用中の設定、+ はファイル上の変更です。再読み込みに成功すると変更が反映されます。</gold>"
+command.config.effective: "<gold>適用中の設定：プロファイル {profile}、リビジョン {revision}、ワールド {world}（* は既定のルール）。</gold>"
+command.config.source: "<gray>{field} の参照元：{source}</gray>"
+command.config.source.enabled: '<gray>{field}：モジュールが有効で、ワールドが disabledWorlds の条件に一致せず、{override} が false でない場合に有効です。</gray>'
+command.config.source.update: '<gray>{field}：advanced.update.enabled と旧設定の global.updateCheck が両方とも true である必要があります。</gray>'
+command.config.source.type_rules: '<gray>{field}：typeRules[type] は maxDistance より優先されます。保護対象の種類は引き続き残ります。</gray>'
+command.config.line: "<white>{line}</white>"
+command.config.semantics: |-
+  <gray>normal と dev は別々のプロファイルです。切り替えても、もう一方の設定は引き継ぎません。</gray>
+  <gray>mode は旧設定の blacklistMode より優先されます。remove-matching は条件に一致するエンティティを削除し、keep-matching は残します。</gray>
+  <gray>密集したエンティティの保護ルールは別途設定します。数の上限は設定に記載された順に適用されます。</gray>
+  <gray>エンティティ数の警告は、種類ごとに判定します。</gray>
+
+update.available: "<yellow>新しいバージョン {latest} があります。現在のバージョン：{current}。ダウンロード：{url}</yellow>"
+update.failed: "<yellow>アップデートの確認に失敗しました：{reason}。次回の確認時に自動で再試行します。</yellow>"
+update.rate_limited: "GitHub APIのリクエスト数が上限に達しました"
+system.started: EClean Modern を有効にしました。
+system.stopped: EClean Modern を無効にしました。
+system.config_rejected: 設定を読み込めなかったため、クリーンアップと回収を一時停止しました。ファイルを修正して /eclean reload を実行してください。
+
+diagnostic.error.range: '{field} には {min} 以上 {max} 以下の値を指定してください。'
+diagnostic.error.nonnegative: '{field} に負の値は指定できません。'
+diagnostic.error.distance: '{field} には 0 以上の有限な距離を指定してください。'
+diagnostic.error.locale: '{field} にはファイルパスではなく言語コードを指定してください。'
+diagnostic.error.cron: 'cleanup.cron に指定された Quartz 式が無効です：{reason}'
+diagnostic.error.cron_conflict: 'perWorld.intervalSeconds と cleanup.cron は併用できません。'
+diagnostic.error.blank_world: 'perWorld.worlds にワールド名が空の項目があります。'
+diagnostic.error.menu_color: 'advanced.menu の各色は、MiniMessage の色タグを1つだけ使って指定してください。'
+diagnostic.error.missing_file: '必要なファイルが見つかりません：{file}。'
+diagnostic.error.empty_file: 'ファイル {file} が空です。'
+diagnostic.error.yaml: '{file} の YAML を読み込めませんでした：{reason}'

@@ -1,6 +1,7 @@
 package lang
 
 import org.yaml.snakeyaml.Yaml
+import org.meowcat.eclean.lang.LanguageManager
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,6 +19,7 @@ class LangConsistencyTest {
     private val sourceDirs: List<File> = listOf(
         File(projectDir, "src/main/kotlin"),
         File(projectDir, "../paper/src/main/kotlin"),
+        File(projectDir, "../mod-common/src/main/kotlin"),
     )
     private val langDir: File = File(projectDir, "src/main/resources/lang")
     private val yaml = Yaml()
@@ -50,7 +52,7 @@ class LangConsistencyTest {
         val patterns = listOf(
             Regex("MLang\\[\\s*\"([^\"]+)\""),
             Regex("MLang\\.get\\(\\s*\"([^\"]+)\""),
-            Regex("\"((?:command|menu|debug|message|common|trash|prefix|debug_prefix|cleanup)\\.[A-Za-z0-9_.$]+)\""),
+            Regex("\"((?:command|menu|debug|message|common|trash|prefix|debug_prefix|cleanup|update|system|diagnostic)\\.[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)*)\""),
         )
         sourceDirs.forEach { sourceDir ->
             if (!sourceDir.exists()) return@forEach
@@ -59,7 +61,8 @@ class LangConsistencyTest {
                 .forEach { file ->
                     val text = file.readText(Charsets.UTF_8)
                     // The broad fallback also sees configuration diagnostics, which are not translations.
-                    val filePatterns = if (file.invariantSeparatorsPath.contains("/config/")) patterns.take(2) else patterns
+                    val filePatterns = if (file.invariantSeparatorsPath.contains("/config/"))
+                        patterns.take(2) + Regex("\"(diagnostic\\.error\\.[A-Za-z0-9_]+)\"") else patterns
                     for (pattern in filePatterns) {
                         for (match in pattern.findAll(text)) {
                             keys += match.groupValues[1]
@@ -112,10 +115,15 @@ class LangConsistencyTest {
     }
 
     @Test
-    fun `both language files define the same key set`() {
-        val en = readLangKeys(langFile("en_us")).keys
-        val zh = readLangKeys(langFile("zh_cn")).keys
-        assertEquals(en, zh, "en_us and zh_cn language key sets must be identical")
+    fun `bundled locale files and their nonempty key sets match`() {
+        val en = readLangKeys(langFile("en_us"))
+        val files = langDir.listFiles().orEmpty().filter { it.isFile && it.extension == "yml" }.map { it.nameWithoutExtension }.toSet()
+        assertEquals(LanguageManager.BUNDLED_LOCALES.toSet(), files)
+        for (locale in LanguageManager.BUNDLED_LOCALES) {
+            val entries = readLangKeys(langFile(locale))
+            assertEquals(en.keys, entries.keys, "$locale must define every English key")
+            assertTrue(entries.values.none(String::isBlank), "$locale contains empty messages")
+        }
     }
 
     @Test
@@ -133,7 +141,7 @@ class LangConsistencyTest {
 
     @Test
     fun `language files do not contain duplicate keys`() {
-        for (name in listOf("en_us", "zh_cn")) {
+        for (name in LanguageManager.BUNDLED_LOCALES) {
             val duplicates = duplicateYamlKeys(langFile(name))
             assertTrue(duplicates.isEmpty(), "Duplicate keys in $name.yml: $duplicates")
         }

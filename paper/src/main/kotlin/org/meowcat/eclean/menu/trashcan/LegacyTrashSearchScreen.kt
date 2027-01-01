@@ -23,6 +23,8 @@ import org.meowcat.eclean.feature.trashcan.ItemSearch
 import org.meowcat.eclean.feature.trashcan.ItemSearchCandidate
 import org.meowcat.eclean.lang.MLang
 import org.meowcat.eclean.platform.Schedulers
+import org.meowcat.eclean.platform.captureLocale
+import org.meowcat.eclean.ui.menuText
 import org.meowcat.eclean.util.miniMessage
 import java.util.Collections
 import java.util.UUID
@@ -37,6 +39,7 @@ internal object LegacyTrashSearchScreen : PaperTrashSearchScreen, Listener {
 
     private class Session(
         val inventory: Inventory,
+        val locale: String?,
         val cancel: () -> Unit,
         val action: (Int) -> (() -> Unit)?,
     ) {
@@ -51,11 +54,12 @@ internal object LegacyTrashSearchScreen : PaperTrashSearchScreen, Listener {
     private val protectedInventories = Collections.synchronizedMap(WeakHashMap<Inventory, UUID>())
 
     override fun showInput(player: Player, initial: String, submit: (String) -> Unit, cancel: () -> Unit) {
-        val view = MenuType.ANVIL.builder().checkReachable(false).title(label("title")).build(player)
+        val locale = player.captureLocale()
+        val view = MenuType.ANVIL.builder().checkReachable(false).title(label(locale, "title")).build(player)
         val seed = initial.take(ANVIL_NAME_LIMIT).let {
             if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it
         }
-        val session = Session(view.topInventory, cancel) { slot ->
+        val session = Session(view.topInventory, locale, cancel) { slot ->
             if (slot != RESULT_SLOT) null else {
                 // Capture the value at click time, not after a possible subsequent rename or close.
                 val query = view.renameText ?: seed
@@ -64,7 +68,7 @@ internal object LegacyTrashSearchScreen : PaperTrashSearchScreen, Listener {
             }
         }
         if (open(player, session) { player.openInventory(view) }) {
-            view.topInventory.setItem(INPUT_SLOT, item(Material.PAPER, Component.text(seed), label("query")))
+            view.topInventory.setItem(INPUT_SLOT, item(Material.PAPER, Component.text(seed), label(locale, "query")))
         }
     }
 
@@ -80,8 +84,9 @@ internal object LegacyTrashSearchScreen : PaperTrashSearchScreen, Listener {
         val size = ((choices.size + 3 + 8) / 9) * 9
         val retrySlot = size - 3
         val cancelSlot = size - 1
-        val inventory = Bukkit.createInventory(null, size, miniMessage.deserialize(heading))
-        val session = Session(inventory, cancel) { slot ->
+        val locale = player.captureLocale()
+        val inventory = Bukkit.createInventory(null, size, miniMessage.deserialize(menuText(heading)))
+        val session = Session(inventory, locale, cancel) { slot ->
             when (slot) {
                 retrySlot -> retry
                 cancelSlot -> cancel
@@ -93,8 +98,8 @@ internal object LegacyTrashSearchScreen : PaperTrashSearchScreen, Listener {
             val icon = Material.matchMaterial(candidate.id)?.takeIf { it.isItem && !it.isAir } ?: Material.PAPER
             inventory.setItem(slot, item(icon, Component.translatable(candidate.translationKey), Component.text(candidate.id, NamedTextColor.GRAY)))
         }
-        inventory.setItem(retrySlot, item(Material.WRITABLE_BOOK, label("retry")))
-        inventory.setItem(cancelSlot, item(Material.BARRIER, label("cancel")))
+        inventory.setItem(retrySlot, item(Material.WRITABLE_BOOK, label(locale, "retry")))
+        inventory.setItem(cancelSlot, item(Material.BARRIER, label(locale, "cancel")))
     }
 
     override fun owns(player: Player, inventory: Inventory): Boolean = protectedInventories[inventory] == player.uniqueId
@@ -140,8 +145,9 @@ internal object LegacyTrashSearchScreen : PaperTrashSearchScreen, Listener {
         // Replace the native repair/rename output. Paper 1.21.5/6 calls this event after the
         // native result/cost calculation, including when the text is unchanged or blank.
         val hasInput = inventory.getItem(INPUT_SLOT)?.type == Material.PAPER
-        event.result = if (hasInput && active[player.uniqueId]?.inventory == inventory) {
-            item(Material.PAPER, label("submit"))
+        val session = active[player.uniqueId]
+        event.result = if (hasInput && session != null && session.inventory == inventory) {
+            item(Material.PAPER, label(session.locale, "submit"))
         } else null
         event.view.repairItemCountCost = 0
         event.view.repairCost = 0
@@ -197,7 +203,7 @@ internal object LegacyTrashSearchScreen : PaperTrashSearchScreen, Listener {
         }
     }
 
-    private fun label(key: String) = miniMessage.deserialize(MLang["menu.trashcan.search.dialog.$key"])
+    private fun label(locale: String?, key: String) = miniMessage.deserialize(menuText(MLang.getFor(locale, "${PaperTrashSearch.MESSAGES}.$key")))
 
     private fun item(material: Material, name: Component, lore: Component? = null) = ItemStack(material).apply {
         editMeta { meta ->

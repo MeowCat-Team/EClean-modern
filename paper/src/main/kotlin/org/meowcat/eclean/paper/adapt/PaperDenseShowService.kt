@@ -9,6 +9,7 @@ import org.meowcat.eclean.menu.MenuManager
 import org.meowcat.eclean.menu.dense.DenseMenu
 import org.meowcat.eclean.menu.dense.EntityInfo
 import org.meowcat.eclean.platform.Schedulers
+import org.meowcat.eclean.platform.captureLocale
 import java.util.UUID
 
 class PaperDenseShowService(private val environment: org.meowcat.eclean.feature.cleanup.CleanupEnvironment) : DenseShowService {
@@ -21,8 +22,9 @@ class PaperDenseShowService(private val environment: org.meowcat.eclean.feature.
         scanner.scanDenseEntries { entries ->
             Schedulers.runForEntity(bukkitPlayer) {
                 if (bukkitPlayer.isOnline) {
-                    val data = entries.map { EntityInfo(it.entityType, it.amount, it.chunk) }.toMutableList()
-                    MenuManager.openMenu(DenseMenu(data), bukkitPlayer)
+                    val locale = bukkitPlayer.captureLocale()
+                    val data = entries.map { EntityInfo(it.entityType, it.amount, it.chunk, locale) }.toMutableList()
+                    MenuManager.openMenu(DenseMenu(data, locale), bukkitPlayer)
                 }
             }
         }

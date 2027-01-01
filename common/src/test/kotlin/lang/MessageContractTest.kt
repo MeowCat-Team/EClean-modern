@@ -14,19 +14,20 @@ class MessageContractTest {
     @Test fun `bundled translations have identical parameter contracts and render without unresolved tokens`() {
         val manager = LanguageManager(java.nio.file.Path.of("."))
         val en = manager.bundledSnapshot("en_us").templates
-        val zh = manager.bundledSnapshot("zh_cn").templates
-        for (key in en.keys) {
-            val expected = parameters.findAll(en.getValue(key)).map { it.groupValues[1] }.toSet()
-            assertEquals(expected, parameters.findAll(zh.getValue(key)).map { it.groupValues[1] }.toSet(), key)
-            for (template in listOf(en.getValue(key), zh.getValue(key))) {
-                val rendered = template.placeholder(expected.associateWith { "<click:run_command:/op attacker>test</click>" })
-                assertFalse(parameters.containsMatchIn(rendered), key)
-                val component = miniMessage.deserialize(rendered)
+        for (locale in LanguageManager.BUNDLED_LOCALES) {
+            val translations = manager.bundledSnapshot(locale).templates
+            for ((key, source) in en) {
+                fun tokens(text: String) = parameters.findAll(text).groupingBy { it.groupValues[1] }.eachCount()
+                val expected = tokens(source)
+                val template = translations.getValue(key)
+                assertEquals(expected, tokens(template), "$locale: $key")
+                val rendered = template.placeholder(expected.keys.associateWith { "<click:run_command:/op attacker>test</click>" })
+                assertFalse(parameters.containsMatchIn(rendered), "$locale: $key")
                 fun inspect(node: net.kyori.adventure.text.Component) {
-                    assertNull(node.clickEvent(), "Injected action in $key")
+                    assertNull(node.clickEvent(), "Injected action in $locale: $key")
                     node.children().forEach(::inspect)
                 }
-                inspect(component)
+                inspect(miniMessage.deserialize(rendered))
             }
         }
     }
@@ -114,28 +115,28 @@ class MessageContractTest {
     @Test fun `localized command help advertises the same commands arguments and switches`() {
         val manager = LanguageManager(java.nio.file.Path.of("."))
         val en = manager.bundledSnapshot("en_us").templates
-        val zh = manager.bundledSnapshot("zh_cn").templates
-        val translatedArguments = mapOf(
-            "世界名" to "world", "实体类型" to "type", "最小数量" to "min-count",
-            "区块 X" to "chunk-x", "区块 Z" to "chunk-z", "数量" to "amount",
-        )
         val commands = Regex("<green>(/eclean.*?)</green>")
         val arguments = Regex("\\[([^]]+)]|<([^>]+)>")
         val switches = Regex("--[a-z]+(?:-[a-z]+)*")
         fun commandSignatures(template: String): List<String> = commands.findAll(template).map { command ->
             arguments.replace(command.groupValues[1]) { argument ->
-                val name = argument.groups[1]?.value ?: argument.groupValues[2]
-                val normalized = translatedArguments[name] ?: name
-                if (argument.value.startsWith("[")) "[$normalized]" else "<$normalized>"
+                val value = argument.groupValues[1]
+                when {
+                    value == "open" || '|' in value || value.startsWith("--") -> argument.value
+                    argument.value.startsWith("[") -> "[argument]"
+                    else -> "<argument>"
+                }
             }
         }.toList()
-        en.keys.filter { it.startsWith("command.usage.") }.forEach { key ->
-            assertTrue(commandSignatures(en.getValue(key)).isNotEmpty(), key)
-            assertEquals(commandSignatures(en.getValue(key)), commandSignatures(zh.getValue(key)), key)
-            assertEquals(
-                switches.findAll(en.getValue(key)).map { it.value }.toSet(),
-                switches.findAll(zh.getValue(key)).map { it.value }.toSet(), key,
-            )
+        for (locale in LanguageManager.BUNDLED_LOCALES) {
+            val translations = manager.bundledSnapshot(locale).templates
+            en.filterKeys { it.startsWith("command.usage.") }.forEach { (key, source) ->
+                val text = translations.getValue(key)
+                assertTrue(commandSignatures(source).isNotEmpty(), key)
+                assertEquals(commandSignatures(source), commandSignatures(text), "$locale: $key")
+                assertEquals(switches.findAll(source).map { it.value }.toSet(),
+                    switches.findAll(text).map { it.value }.toSet(), "$locale: $key")
+            }
         }
     }
 

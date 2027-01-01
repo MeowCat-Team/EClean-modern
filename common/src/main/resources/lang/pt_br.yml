@@ -1,0 +1,317 @@
+prefix: <gray>[<green>EClean</green>]</gray>
+debug_prefix: <gray>[<gold>ECleanDebug</gold>]</gray>
+
+common.hover.view_distribution: <gray>Clique para ver a quantidade de entidades por chunk</gray>
+common.hover.view_world_status: <gray>Clique para ver as estatísticas deste mundo</gray>
+common.hover.view_chunk: <gray>Clique para ver as entidades deste chunk</gray>
+common.hover.tp: <gray>Clique para se teleportar</gray>
+common.duration: "{hours}h {minutes}min {seconds}s"
+common.complete: "Completo"
+common.incomplete: "Incompleto"
+
+debug.console_enable: |-
+  <white>As mensagens de depuração estão temporariamente <green>ativadas</green>. Ao reiniciar o servidor, o ajuste original é restaurado. Execute este comando novamente para <red>desativá-las</red>.</white>
+  <gray>Para mantê-las ativadas, defina global.debug como true no perfil de configuração ativo.</gray>
+debug.console_disable: |-
+  <white>As mensagens de depuração estão temporariamente <red>desativadas</red>. Ao reiniciar o servidor, o ajuste original é restaurado. Execute este comando novamente para <green>ativá-las</green>.</white>
+  <gray>Para mantê-las desativadas, defina global.debug como false no perfil de configuração ativo.</gray>
+debug.player_enable: <white>As mensagens de depuração estão <green>ativadas</green>. Execute este comando novamente para <red>desativá-las</red>.</white>
+debug.player_disable: <white>As mensagens de depuração estão <red>desativadas</red>. Execute este comando novamente para <green>ativá-las</green>.</white>
+debug.cleanup_batch: 'Lote de limpeza: {worlds}'
+debug.cleanup_batch_preview: 'Lote de prévia da limpeza: {worlds}'
+debug.trash_collected: 'Foram recolhidas {count} pilhas de itens na lixeira.'
+debug.trash_cleared: 'Esvaziando a lixeira.'
+debug.item_despawned: 'Item desapareceu: {item}, mundo: {world}'
+debug.trash_recovery: 'Recuperação da lixeira: {item}, mundo: {world}'
+
+cleanup.countdown.60: "<gray>A limpeza começa em <gold>1 minuto</gold>.</gray>"
+cleanup.countdown.30: "<gray>A limpeza começa em <gold>30 segundos</gold>.</gray>"
+cleanup.countdown.10: "<gray>A limpeza começa em <gold>10 segundos</gold>.</gray>"
+cleanup.countdown.0: "<yellow>Limpando...</yellow>"
+cleanup.finish.drop: '<white>Foram contadas <gold>{total}</gold> entidades de itens no chão e removidas <gold>{cleaned}</gold>.</white>'
+cleanup.finish.living: '<white>Foram contadas <gold>{total}</gold> entidades vivas e removidas <gold>{cleaned}</gold>.</white>'
+cleanup.finish.chunk: '<white>Foram removidas <gold>{cleaned}</gold> entidades por alta densidade.</white>'
+cleanup.finish.world: '<white>Limpeza concluída em {world}: foram removidas {drop} entidades de itens no chão, {living} entidades vivas e {dense} entidades por alta densidade.</white>'
+cleanup.alert.entity: '<red>Alta contagem de entidades: </red><white>{type} no mundo {world} atingiu a marca de {count}.</white>'
+cleanup.alert.dense: '<red>Chunk com alta densidade: </red><white>{entity} no chunk {chunk} atingiu a marca de {count}.</white>'
+cleanup.scope.worlds: "{count} mundos"
+cleanup.summary.done: |-
+  <green>Limpeza concluída</green> <dark_gray>·</dark_gray> <aqua>{scope}</aqua>
+    <gray>Foram removidas: entidades de itens no chão <gold>{drop}</gold> <dark_gray>·</dark_gray> Entidades vivas <gold>{living}</gold> <dark_gray>·</dark_gray> Por alta densidade <gold>{dense}</gold></gray>
+cleanup.summary.preview: |-
+  <aqua>Prévia da limpeza</aqua> <dark_gray>·</dark_gray> <aqua>{scope}</aqua>
+    <gray>Seriam removidas: entidades de itens no chão <gold>{drop}</gold> <dark_gray>·</dark_gray> Entidades vivas <gold>{living}</gold> <dark_gray>·</dark_gray> Por alta densidade <gold>{dense}</gold></gray>
+    <gray>Isso foi só uma prévia. Nenhuma entidade foi removida.</gray>
+cleanup.summary.partial: |-
+    <yellow>A operação não foi concluída totalmente: <red>{failed}</red> falhas e <gold>{skipped}</gold> verificações de chunks ignoradas.</yellow>
+    <gray>Execute <yellow>/eclean history</yellow> para ver os detalhes.</gray>
+
+menu.dense.title: <gold>Detecção de alta densidade</gold>
+menu.dense.item.name: <gold>{type}</gold>
+menu.dense.item.lore: |-
+  <white>Quantidade: {amount}</white>
+  <white>Chunk: {chunk}</white>
+  <green>Clique com o botão esquerdo para se teleportar</green>
+  <yellow>Clique com o botão direito para ver o escopo da limpeza e depois confirmar</yellow>
+menu.dense.prev.name: <gold>Página anterior</gold>
+menu.dense.prev.lore: <white>Clique para ir à página anterior</white>
+menu.dense.next.name: <gold>Próxima página</gold>
+menu.dense.next.lore: <white>Clique para ir à próxima página</white>
+menu.dense.temp.name: <gold>Teleporte temporário</gold>
+menu.dense.temp.lore: |-
+  <white>Você volta à posição original 30 segundos após o teleporte.</white>
+  <white>Clique para ativar ou desativar. Fechar o menu desativa a opção.</white>
+  <white>Estado atual: {status}</white>
+menu.dense.temp.status.true: <green>Ativado</green>
+menu.dense.temp.status.false: <red>Desativado</red>
+menu.dense.clean: "<white>Limpeza de {type} no chunk {chunk}: {count} removidas; {failed} não puderam ser removidas.</white>"
+menu.dense.confirm.title: <gold>Confirmar limpeza por densidade</gold>
+menu.dense.confirm.target: <gold>Escopo da limpeza</gold>
+menu.dense.confirm.lore: |-
+  <white>Chunk: {chunk}</white>
+  <white>Tipo de entidade: {type}; quantidade atual: {total}</white>
+  <red>Seriam removidas: {selected}</red>
+  <green>{retained} seriam mantidas por estarem protegidas ou dentro do limite</green>
+  <gray>Usa as regras de densidade deste mundo. Confirme em até 30 segundos.</gray>
+  <gray>Só as entidades da prévia podem ser removidas. As regras de proteção são verificadas novamente.</gray>
+menu.dense.confirm.accept: <red>Clique com o botão esquerdo para confirmar a limpeza</red>
+menu.dense.confirm.cancel: <green>Cancelar e voltar</green>
+menu.dense.nothing: <green>Pelas regras atuais, nenhuma entidade precisa ser removida.</green>
+menu.dense.unavailable: |-
+  <yellow>Esta prévia não é mais válida. Gere outra.</yellow>
+  <gray>A configuração pode ter mudado, a prévia pode ter expirado, a limpeza pode estar desativada ou o chunk pode não estar mais carregado.</gray>
+
+menu.trashcan.title: <gold>Lixeira compartilhada</gold>
+menu.trashcan.item.lore: |-
+  <white>Total: {amount}</white>
+  <green>Clique esquerdo para pegar 1 item</green>
+  <green>Clique direito para pegar meia pilha</green>
+  <green>Shift+clique esquerdo para pegar uma pilha inteira</green>
+menu.trashcan.item.expire: '<gray>Tempo restante: {expire}</gray>'
+menu.trashcan.prev.name: <gold>Página anterior</gold>
+menu.trashcan.prev.lore: <white>Clique para ir à página anterior</white>
+menu.trashcan.next.name: <gold>Próxima página</gold>
+menu.trashcan.next.lore: <white>Clique para ir à próxima página</white>
+menu.trashcan.category.name: <gold>Categoria</gold>
+menu.trashcan.category.all: <white>Tudo</white>
+menu.trashcan.category.block: <white>Blocos</white>
+menu.trashcan.category.equipment: <white>Equipamentos</white>
+menu.trashcan.category.food: <white>Alimentos</white>
+menu.trashcan.category.tool: <white>Ferramentas</white>
+menu.trashcan.category.misc: <white>Outros</white>
+menu.trashcan.category.lore: |-
+  <gray>Categoria atual: {category}</gray>
+
+  <yellow>Clique para mudar de categoria</yellow>
+
+  <gray>Todos os jogadores compartilham os itens desta lixeira.</gray>
+  <gray>Os itens são removidos quando expiram. Reiniciar o servidor esvazia a lixeira.</gray>
+menu.trashcan.sort.name: <gold>Ordenar</gold>
+menu.trashcan.sort.count_desc: <white>Quantidade (maior primeiro)</white>
+menu.trashcan.sort.name_asc: <white>ID do item</white>
+menu.trashcan.sort.time_asc: <white>Tempo restante (menor primeiro)</white>
+menu.trashcan.sort.lore: |-
+  <gray>Ordem atual: {sort}</gray>
+
+  <yellow>Clique para mudar a ordem</yellow>
+
+  <gray>Clique nos itens do inventário abaixo para depositá-los:</gray>
+  <white>Clique esquerdo: 1 item; direito: meia pilha; Shift+clique esquerdo: pilha inteira.</white>
+menu.trashcan.search.name: <gold>Buscar</gold>
+menu.trashcan.search.dialog.lore: |-
+  <gray>Encontre um item pelo nome ou ID.</gray>
+  <yellow>Clique para abrir a busca privada.</yellow>
+menu.trashcan.search.dialog.active: |-
+  <white>Filtro atual: {query}</white>
+  <gray>Clique esquerdo para limpar · Clique direito para editar</gray>
+menu.trashcan.search.dialog.title: <gold>Lixeira · Buscar itens</gold>
+menu.trashcan.search.dialog.hint: <gray>Use o nome do item no idioma do seu Minecraft ou um ID como minecraft:diamond.</gray>
+menu.trashcan.search.dialog.query: Nome ou ID do item
+menu.trashcan.search.dialog.submit: Buscar
+menu.trashcan.search.dialog.cancel: Voltar à lixeira
+menu.trashcan.search.dialog.retry: Editar busca
+menu.trashcan.search.dialog.matches: <white>Vários tipos de item correspondem à busca. Escolha um da lista.</white>
+menu.trashcan.search.dialog.suggestions: <yellow>Nenhum resultado. Você quis dizer algum destes itens?</yellow>
+menu.trashcan.search.dialog.not_found: <gray>Nenhum item da lixeira corresponde à busca. Tente outro nome ou ID.</gray>
+menu.trashcan.search.dialog.empty: <gray>Digite o nome ou o ID de um item para buscar.</gray>
+menu.trashcan.search.dialog.limited: <gray>Mostrando só os primeiros resultados. Refine a busca para encontrar outros.</gray>
+menu.trashcan.deposit_failed: <red>Não foi possível depositar o item. Tente novamente mais tarde.</red>
+menu.trashcan.empty.name: <gray>Nenhum item para mostrar</gray>
+menu.trashcan.empty.lore: |-
+  <gray>A lixeira está vazia ou nenhum item corresponde aos filtros.</gray>
+  <gray>Tente outra categoria ou limpe a busca.</gray>
+  <yellow>Clique nos itens do inventário abaixo para depositá-los.</yellow>
+
+menu.page.position: "<gray>Página <white>{page}</white> de <white>{pages}</white></gray>"
+menu.page.first: <gray>Você está na primeira página</gray>
+menu.page.last: <gray>Você está na última página</gray>
+menu.stats.title: <gold>Estatísticas de entidades - {world}</gold>
+menu.stats.item.name: <gold>{type}</gold>
+menu.stats.item.lore: |-
+  <white>Mundo: {world}</white>
+  <white>Quantidade: {count}</white>
+  <gray>Clique para ver a quantidade de entidades por chunk</gray>
+menu.stats.item.lore_blocked: |-
+  <white>Mundo: {world}</white>
+  <white>Quantidade: {count}</white>
+  <gray>Você não tem permissão para ver a distribuição de entidades.</gray>
+
+command.no_permission: <red>Você não tem permissão para usar este comando.</red>
+command.player_only: <red>Só jogadores podem usar este comando.</red>
+command.invalid.number: '<red>{number} não é um número válido.</red>'
+command.invalid.entity_type: <red><yellow>{type}</yellow> não é um tipo de entidade válido.</red>
+command.invalid.world: <red>O mundo <yellow>{world}</yellow> não existe.</red>
+command.reload_done: <green>A configuração e os arquivos de idioma foram recarregados.</green>
+command.reload_failed: '<red>Não foi possível carregar a configuração. A configuração anterior continua ativa. Motivo: {reason}</red>'
+command.stats_collect_failed: <red>Não foi possível coletar as estatísticas do mundo. Tente novamente mais tarde.</red>
+
+command.trash_disable: <yellow>A lixeira está desativada.</yellow>
+command.trash_open: <green>Lixeira aberta.</green>
+command.trash_clean_done: <green>Lixeira esvaziada.</green>
+command.trash_stats_empty: <gray>A lixeira está vazia.</gray>
+command.trash_stats_header: <aqua>Estatísticas da lixeira ({count} tipos de item)</aqua>
+command.trash_stats_line: '<white>{item} × {amount}</white> <gray>Tempo restante: {expire}</gray>'
+command.trash_never_expire: "Não expira; é removido quando o servidor reinicia"
+command.trash_preview: "<white>A lixeira contém {count} itens. Isso foi só uma prévia; nada foi removido.</white>"
+command.trash_cleared: "<white>Lixeira esvaziada. Foram removidos {count} itens.</white>"
+
+command.clean_done: <yellow>A limpeza terminou. Execute /eclean history para ver os resultados detalhados por mundo.</yellow>
+command.clean_dry_done: <green>Prévia concluída. Nenhuma entidade foi removida.</green>
+command.clean_dry_living: '<green>Prévia: foram contadas <gold>{total}</gold> entidades vivas em {worlds} mundos; seriam removidas <gold>{cleaned}</gold>.</green>'
+command.clean_dry_drop: '<green>Prévia: foram contadas <gold>{total}</gold> entidades de itens no chão em {worlds} mundos; seriam removidas <gold>{cleaned}</gold>.</green>'
+command.clean_dry_chunk: '<green>Prévia: {regions} áreas com alta densidade; seriam removidas <gold>{cleaned}</gold> entidades.</green>'
+command.clean_world_result: '<green>Foram contadas {total} entidades e removidas {cleaned}.</green>'
+command.clean_world_chunk_result: '<green>Foram removidas {cleaned} entidades por alta densidade.</green>'
+command.clean_result: |-
+  <green>Resultados da limpeza</green> <dark_gray>·</dark_gray> <gray>Foram removidas <gold>{cleaned}</gold> entidades</gray>
+  <gray>Falhas de remoção: <red>{failed}</red>; <yellow>{skipped}</yellow> verificações de chunks ignoradas; estado: {status}</gray>
+command.clean_preview_result: |-
+  <aqua>Prévia da limpeza</aqua> <dark_gray>·</dark_gray> <gray>Seriam removidas <gold>{cleaned}</gold> entidades</gray>
+  <gray>Falhas: <red>{failed}</red>; <yellow>{skipped}</yellow> verificações de chunks ignoradas; estado: {status}</gray>
+  <gray>Isso foi só uma prévia. Nenhuma entidade foi removida.</gray>
+
+command.status.header: <gold>Estatísticas do servidor</gold>
+command.status.world: '<white>Mundo <gold>{world}</gold>: {entities} entidades e {chunks} chunks carregados, sendo {force} com carregamento forçado.</white>'
+command.status.total: '<white>O servidor tem <gold>{total}</gold> entidades no total.</white>'
+command.history_empty: <gray>Ainda não há histórico de limpezas.</gray>
+command.history_header: |-
+  <gold>Histórico de limpezas recentes</gold>
+  <gray>Cada limpeza é registrada separadamente por mundo e por módulo. A contagem de itens no chão é por entidade; a da lixeira é por item individual.</gray>
+command.history_line: |-
+  <white>{time} [{source}/{kind}] Iniciado por: {actor}; mundo: {world}; escopo: {scope}; revisão da configuração: {revision}; duração: {duration} ms; estado: {status}</white>
+  <gray>Remoções: entidades de itens no chão {drop}, entidades vivas {living}, entidades por alta densidade {chunk}, itens da lixeira {trash}; falhas de remoção: {failed}; verificações de chunks ignoradas: {skipped}.</gray>
+command.history.source.internal: Interno
+command.history.source.command: Comando
+command.history.source.scheduled: Agendado
+command.history.source.menu: Menu
+command.history.kind.all: Todos os módulos
+command.history.kind.drop: Itens no chão
+command.history.kind.living: Entidades vivas
+command.history.kind.density: Alta densidade
+command.history.kind.trash: Lixeira
+command.history.unspecified: Não especificado
+command.top_header: <gold>Ranking por quantidade ({type})</gold>
+command.top.type.entity: Tipos de entidade
+command.top.type.chunk: Chunks
+command.top_entity: '<white>{rank}. {type}: {count} entidades</white>'
+command.top_chunk: '<white>{rank}. Mundo {world}, coordenadas X: {x} Z: {z}, {count} entidades</white>'
+command.players_header: <gold>{world}</gold>:{lines}
+command.player_location: '  <aqua>{player}</aqua><white>: X: {x} Y: {y} Z: {z}</white>'
+
+command.teleport.done: <green>Teleporte concluído.</green>
+command.teleport.temp: <green>Teleporte concluído. Você voltará à posição anterior em 30 segundos.</green>
+command.teleport.cover: <green>Teleporte concluído. Em 30 segundos, você voltará à posição em que estava antes do primeiro teleporte temporário.</green>
+command.teleport.back: <green>Você voltou à posição anterior.</green>
+command.teleport.failed: <red>O teleporte falhou. Confira o destino e as restrições de teleporte do servidor.</red>
+command.teleport.return_failed: <red>Não foi possível voltar à posição original. A posição foi salva. Se você entrar de novo antes que o servidor reinicie, a volta será tentada novamente.</red>
+command.teleport.busy: <yellow>Já existe um teleporte em andamento. Tente de novo em alguns segundos.</yellow>
+
+command.stats.spacing: <gray>, </gray>
+command.stats.content: '<white>{type}: {count} entidades</white>'
+command.stats.empty: <gray>Nenhuma estatística corresponde à consulta.</gray>
+command.stats.world: |-
+  <white>O mundo <green>{world}</green> tem {count} chunks carregados, sendo {force} com carregamento forçado.</white>
+  <aqua>Estatísticas de entidades:</aqua>
+  {entity}
+command.stats.entity: |-
+  <white>Distribuição de <yellow>{type}</yellow> por chunk:</white>
+  {entity}
+command.stats.entity_locations: |-
+  <white>Localizações de <yellow>{type}</yellow> neste chunk:</white>
+  {entity}
+command.stats.entity_location: '<white>{type} em X: {x}, Y: {y}, Z: {z}</white>'
+
+command.usage.debug: <green>/eclean debug</green> <white>Ativa ou desativa as mensagens de depuração</white>
+command.usage.reload: <green>/eclean reload</green> <white>Recarrega a configuração e os arquivos de idioma</white>
+command.usage.trash: |-
+  <green>/eclean trash [open]</green> <white>Abre a lixeira compartilhada</white>
+  <green>/eclean trash stats</green> <white>Mostra as quantidades de itens e o tempo restante</white>
+command.usage.players: <green>/eclean players</green> <white>Mostra os jogadores online e suas posições</white>
+command.usage.show: <green>/eclean show</green> <white>Abre o menu de áreas com alta densidade</white>
+command.usage.stats: |-
+  <green>/eclean stats [world]</green> <white>Mostra as estatísticas de entidades e chunks no mundo atual ou indicado</white>
+  <green>/eclean stats gui [world]</green> <white>Abre o menu de estatísticas; consultar outro mundo exige a permissão stats.world</white>
+command.usage.entity: |-
+  <green>/eclean entity [type] [world] [min-count]</green> <white>Mostra a quantidade de entidades por chunk, só nos chunks acima de min-count (padrão 0)</white>
+  <green>/eclean entity [type] [world] [chunk-x] [chunk-z]</green> <white>Mostra as coordenadas das entidades no chunk indicado</white>
+command.usage.clean: |-
+  <green>/eclean clean [all|entity|drop|chunk] [world] [--preview]</green> <white>Executa a limpeza agora; use --preview para ver a prévia sem remover entidades</white>
+  <gray>--preview pode aparecer em qualquer posição depois de clean.</gray>
+  <green>/eclean clean trash [--preview]</green> <white>Esvazia a lixeira compartilhada; use --preview para ver a quantidade de itens sem esvaziá-la</white>
+command.usage.status: |-
+  <green>/eclean status all</green> <white>Mostra as estatísticas de todo o servidor</white>
+  <green>/eclean status <world></green> <white>Mostra as estatísticas do mundo indicado</white>
+command.usage.history: <green>/eclean history [amount]</green> <white>Mostra o histórico de limpezas recentes</white>
+command.usage.top: |-
+  <green>/eclean top entity|chunk [amount] [world]</green> <white>Ordena tipos de entidade ou chunks pela quantidade. Por padrão, mostra os 10 primeiros de todo o servidor.</white>
+  <gray>Use um número de 1 a 100. Informe-o antes do mundo, por exemplo, /eclean top entity 10 world.</gray>
+command.usage.teleport: '<green>/eclean tp <world> <x> <y> <z></green> <white>Teleporta você para as coordenadas no mundo indicado</white>'
+command.usage.config: |-
+  <green>/eclean config show</green> <white>Mostra o perfil de configuração ativo e os caminhos dos arquivos</white>
+  <green>/eclean config validate</green> <white>Verifica se há erros na configuração ou nos arquivos de idioma</white>
+  <green>/eclean config diff</green> <white>Mostra alterações nos arquivos que ainda não foram aplicadas</white>
+  <green>/eclean config effective [world]</green> <white>Mostra as regras ativas e suas origens</white>
+  <green>/eclean config profile normal|dev</green> <white>Troca o perfil de configuração e recarrega na hora</white>
+
+command.config.show: <gold>Perfil de configuração do EClean</gold>
+command.config.current: '<white>Perfil atual: <yellow>{profile}</yellow></white>'
+command.config.normal_path: '<white>Arquivo de configuração do perfil normal: <gray>{path}</gray></white>'
+command.config.dev_path: '<white>Pasta de configuração do perfil dev: <gray>{path}</gray></white>'
+command.config.switched: <green>Perfil <yellow>{profile}</yellow> ativado e configuração recarregada.</green>
+command.config.already: <yellow>O perfil de configuração {profile} já está em uso.</yellow>
+command.config.invalid_profile: '<red>Perfil de configuração inválido: {value}. Escolha normal ou dev.</red>'
+command.config.valid: "<green>A configuração {profile} e os arquivos de idioma foram validados. Foi só uma verificação; nenhuma alteração foi aplicada.</green>"
+command.config.invalid: "<red>Não foi possível validar a configuração: {reason}. A configuração ativa não mudou.</red>"
+command.config.diff: "<yellow>Diferenças entre os arquivos e a configuração ativa: {changes}. Essas alterações ainda não foram aplicadas.</yellow>"
+command.config.diff_none: <green>Os arquivos correspondem à configuração ativa.</green>
+command.config.diff_section: "<gold>{section}: - indica a configuração ativa; + indica a alteração no arquivo. As alterações entram em vigor após um recarregamento bem-sucedido.</gold>"
+command.config.effective: "<gold>Configuração ativa: perfil {profile}, revisão {revision}, mundo {world} (* indica as regras padrão).</gold>"
+command.config.source: "<gray>Origem de {field}: {source}</gray>"
+command.config.source.enabled: '<gray>{field}: o módulo precisa estar ativado, o mundo não pode corresponder a disabledWorlds e {override} não pode ser false.</gray>'
+command.config.source.update: '<gray>{field}: tanto advanced.update.enabled quanto a opção antiga global.updateCheck precisam ser true.</gray>'
+command.config.source.type_rules: '<gray>{field}: typeRules[type] tem prioridade sobre maxDistance; os tipos protegidos continuam preservados.</gray>'
+command.config.line: "<white>{line}</white>"
+command.config.semantics: |-
+  <gray>normal e dev são perfis independentes. Ao trocar de perfil, os ajustes do outro não são herdados.</gray>
+  <gray>mode tem prioridade sobre a opção antiga blacklistMode: remove-matching remove as entidades correspondentes; keep-matching as mantém.</gray>
+  <gray>As regras de proteção para as áreas com alta densidade são configuradas separadamente. Os limites de quantidade são aplicados na ordem da configuração.</gray>
+  <gray>Os alertas de quantidade são avaliados separadamente para cada tipo de entidade.</gray>
+
+update.available: "<yellow>Nova versão disponível: {latest}. Versão atual: {current}. Download: {url}</yellow>"
+update.failed: "<yellow>Não foi possível verificar se há atualizações: {reason}. Uma nova tentativa será feita automaticamente na próxima verificação.</yellow>"
+update.rate_limited: "Limite de requisições da API do GitHub atingido"
+system.started: EClean Modern ativado.
+system.stopped: EClean Modern desativado.
+system.config_rejected: Não foi possível carregar a configuração. A limpeza e a recuperação estão pausadas. Corrija os arquivos e execute /eclean reload.
+
+diagnostic.error.range: '{field} deve estar entre {min} e {max}.'
+diagnostic.error.nonnegative: '{field} não pode ser negativo.'
+diagnostic.error.distance: '{field} deve ser uma distância finita e não negativa.'
+diagnostic.error.locale: '{field} deve ser um código de idioma, não um caminho de arquivo.'
+diagnostic.error.cron: 'Expressão Quartz inválida em cleanup.cron: {reason}'
+diagnostic.error.cron_conflict: 'Não é possível usar perWorld.intervalSeconds junto com cleanup.cron.'
+diagnostic.error.blank_world: 'perWorld.worlds contém um nome de mundo vazio.'
+diagnostic.error.menu_color: 'Cada cor de advanced.menu deve ser uma única tag de cor do MiniMessage.'
+diagnostic.error.missing_file: 'Falta um arquivo obrigatório: {file}.'
+diagnostic.error.empty_file: 'O arquivo {file} está vazio.'
+diagnostic.error.yaml: 'Não foi possível ler o YAML de {file}: {reason}'

@@ -32,7 +32,7 @@ class CleanupBatchCoordinator(
     private val resetTimer: () -> Unit,
     private val announce: (CleanupSummary, List<String>) -> Unit,
     private val alertDense: (List<ChunkDensityEntry>) -> Unit,
-    private val debug: (String) -> Unit = {},
+    private val debug: (String, List<Pair<String, Any?>>) -> Unit = { _, _ -> },
 ) {
     @Volatile private var stopped = false
     fun stop() { stopped = true }
@@ -67,7 +67,7 @@ class CleanupBatchCoordinator(
         worlds: List<String>, dryRun: Boolean, context: CleanupContext, resetTimer: Boolean,
         onComplete: (CleanupSummary) -> Unit,
     ) {
-        debug("Cleanup batch: worlds=$worlds, dryRun=$dryRun")
+        debug(if (dryRun) "debug.cleanup_batch_preview" else "debug.cleanup_batch", listOf("worlds" to worlds.joinToString(", ")))
         var summary = CleanupSummary()
         val summaryLock = Any()
         fun record(dropCount: Int = 0, livingCount: Int = 0, denseCount: Int = 0,

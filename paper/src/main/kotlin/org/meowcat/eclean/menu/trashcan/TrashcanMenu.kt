@@ -25,7 +25,9 @@ import org.meowcat.eclean.util.RichText
 open class TrashcanMenu(
     private val store: TrashcanItemStore,
     private val manager: TrashcanManager,
-) : UiMenu(PL, MLang["menu.trashcan.title"], 6, true) {
+    locale: String? = null,
+) : UiMenu(PL, MLang.getFor(locale, "menu.trashcan.title"), 6, true) {
+    private val text = MLang.forLocale(locale)
 
     override fun isAllowed(player: Player): Boolean = Config.current.trashcan.enabled && player.hasPermission(PermissionNode.TRASH_OPEN)
 
@@ -58,7 +60,7 @@ open class TrashcanMenu(
             pageSize = ITEM_PAGE_SIZE,
             startSlot = 0,
             emptyPlaceholder = {
-                buildItemStack(Material.BARRIER, name = MLang["menu.trashcan.empty.name"], lore = MLang["menu.trashcan.empty.lore"].lines())
+                buildItemStack(Material.BARRIER, name = text["menu.trashcan.empty.name"], lore = text["menu.trashcan.empty.lore"].lines())
             },
             onClickHandler = { index, event -> handleItemClick(index, event) },
         )
@@ -70,8 +72,9 @@ open class TrashcanMenu(
             totalPages = { pager.totalPages },
             pageAction = { prevPage() },
             refresh = { updateIcon() },
-            name = MLang["menu.trashcan.prev.name"],
-            lore = MLang["menu.trashcan.prev.lore"].lines(),
+            name = text["menu.trashcan.prev.name"],
+            lore = text["menu.trashcan.prev.lore"].lines(),
+            text = text,
         )
         nextBtn = PageButton(
             isNext = true,
@@ -80,8 +83,9 @@ open class TrashcanMenu(
             totalPages = { pager.totalPages },
             pageAction = { nextPage() },
             refresh = { updateIcon() },
-            name = MLang["menu.trashcan.next.name"],
-            lore = MLang["menu.trashcan.next.lore"].lines(),
+            name = text["menu.trashcan.next.name"],
+            lore = text["menu.trashcan.next.lore"].lines(),
+            text = text,
         )
 
         val categoryBtn = createCategoryButton()
@@ -127,7 +131,7 @@ open class TrashcanMenu(
             TrashcanSort.TIME_ASC -> entries.sortedBy { if (it.deadline == Long.MAX_VALUE) Long.MAX_VALUE else it.deadline }
         }
         displayData.clear()
-        displayData.addAll(sorted.map { TrashcanDisplayItem(it) })
+        displayData.addAll(sorted.map { TrashcanDisplayItem(it, text) })
         if (pagerInitialized) pager.clampPage()
     }
 
@@ -163,7 +167,7 @@ open class TrashcanMenu(
             false
         }
         if (!accepted) {
-            PL.services.messages.send(event.whoClicked, MLang["menu.trashcan.deposit_failed"])
+            PL.services.messages.sendKey(event.whoClicked, "menu.trashcan.deposit_failed")
             return
         }
 
@@ -236,7 +240,7 @@ open class TrashcanMenu(
     }
 
     private fun createCategoryButton(): UiButton {
-        val item = buildItemStack(Material.HOPPER, 1, MLang["menu.trashcan.category.name"], null)
+        val item = buildItemStack(Material.HOPPER, 1, text["menu.trashcan.category.name"], null)
         return UiButton(
             initialItem = item,
             onClickHandler = {
@@ -246,14 +250,14 @@ open class TrashcanMenu(
                 true
             },
             updateItemHandler = { btn ->
-                val lore = MLang["menu.trashcan.category.lore", "category" to RichText(MLang["menu.trashcan.category.${category.key}"])].lines()
-                btn.setItem(buildItemStack(Material.HOPPER, 1, MLang["menu.trashcan.category.name"], lore))
+                val lore = text["menu.trashcan.category.lore", "category" to RichText(text["menu.trashcan.category.${category.key}"])].lines()
+                btn.setItem(buildItemStack(Material.HOPPER, 1, text["menu.trashcan.category.name"], lore))
             },
         )
     }
 
     private fun createSortButton(): UiButton {
-        val item = buildItemStack(Material.COMPARATOR, 1, MLang["menu.trashcan.sort.name"], null)
+        val item = buildItemStack(Material.COMPARATOR, 1, text["menu.trashcan.sort.name"], null)
         return UiButton(
             initialItem = item,
             onClickHandler = {
@@ -263,14 +267,14 @@ open class TrashcanMenu(
                 true
             },
             updateItemHandler = { btn ->
-                val lore = MLang["menu.trashcan.sort.lore", "sort" to RichText(MLang["menu.trashcan.sort.${sort.key}"])].lines()
-                btn.setItem(buildItemStack(Material.COMPARATOR, 1, MLang["menu.trashcan.sort.name"], lore))
+                val lore = text["menu.trashcan.sort.lore", "sort" to RichText(text["menu.trashcan.sort.${sort.key}"])].lines()
+                btn.setItem(buildItemStack(Material.COMPARATOR, 1, text["menu.trashcan.sort.name"], lore))
             },
         )
     }
 
     private fun createSearchButton(): UiButton {
-        val item = buildItemStack(Material.COMPASS, 1, MLang["menu.trashcan.search.name"], null)
+        val item = buildItemStack(Material.COMPASS, 1, text["menu.trashcan.search.name"], null)
         return UiButton(
             initialItem = item,
             onClickHandler = { event ->
@@ -285,11 +289,11 @@ open class TrashcanMenu(
             updateItemHandler = { btn ->
                 val current = searchItem
                 val lore = if (current != null) {
-                    MLang["menu.trashcan.search.dialog.active", "query" to current.id].lines()
+                    text["menu.trashcan.search.dialog.active", "query" to current.id].lines()
                 } else {
-                    MLang["menu.trashcan.search.dialog.lore"].lines()
+                    text["menu.trashcan.search.dialog.lore"].lines()
                 }
-                btn.setItem(buildItemStack(Material.COMPASS, 1, MLang["menu.trashcan.search.name"], lore))
+                btn.setItem(buildItemStack(Material.COMPASS, 1, text["menu.trashcan.search.name"], lore))
             },
         )
     }

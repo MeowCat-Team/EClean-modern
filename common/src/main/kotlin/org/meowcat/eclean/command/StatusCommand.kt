@@ -2,7 +2,6 @@ package org.meowcat.eclean.command
 
 import org.meowcat.eclean.common.api.CommonCommandSender
 import org.meowcat.eclean.feature.stats.WorldStatsProvider
-import org.meowcat.eclean.util.richText
 import org.meowcat.eclean.util.commandLink
 import org.meowcat.eclean.util.miniMessage
 
@@ -20,6 +19,7 @@ fun statusCommandHandler(
                     sender.sendMessage(miniMessage.deserialize(messageProvider.get("command.no_permission")))
                     return true
                 }
+                val canViewWorld = sender.hasPermission(Permissions.STATUS_WORLD)
                 worldStatsProvider.collectAllWorldStats { results ->
                     if (results == null) {
                         sender.sendMessage(miniMessage.deserialize(messageProvider.get("command.stats_collect_failed")))
@@ -38,9 +38,9 @@ fun statusCommandHandler(
                             "chunks" to result.loadedChunks,
                             "force" to result.forceLoadedChunks,
                         )
-                        val message = if (sender.hasPermission(Permissions.STATUS_WORLD)) {
+                        val message = if (canViewWorld) {
                             val command = "/eclean status $worldName"
-                            commandLink(content, command, messageProvider.get("common.hover.view_distribution"))
+                            commandLink(content, command, messageProvider.get("common.hover.view_world_status"))
                         } else content
                         sender.sendMessage(miniMessage.deserialize(message))
                     }

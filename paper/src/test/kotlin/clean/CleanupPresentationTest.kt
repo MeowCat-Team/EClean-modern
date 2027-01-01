@@ -40,7 +40,7 @@ class CleanupPresentationTest {
         val world = server.addSimpleWorld("summary-${UUID.randomUUID()}")
         world.getChunkAt(0, 0).load()
         val messages = mutableListOf<String>()
-        val coordinator = CleanupCoordinator(plugin.services.messages, StatusSnapshotService(), messages::add)
+        val coordinator = CleanupCoordinator(plugin.services.messages, StatusSnapshotService()) { messages.add(it(null)) }
         fun drop() = world.dropItem(Location(world, 8.0, 64.0, 8.0), ItemStack(Material.DIAMOND, 12))
         val manualItem = drop()
         coordinator.cleanNow(worldName = world.name, context = CleanupContext("command", "test"))
@@ -71,7 +71,7 @@ class CleanupPresentationTest {
         }
         val messages = mutableListOf<String>()
         val snapshots = StatusSnapshotService()
-        CleanupCoordinator(plugin.services.messages, snapshots, messages::add).cleanScheduled(worlds.map { it.name })
+        CleanupCoordinator(plugin.services.messages, snapshots) { messages.add(it(null)) }.cleanScheduled(worlds.map { it.name })
         server.scheduler.performTicks(20)
         assertEquals(listOf(cleanupSummaryMessage(CleanupSummary(drops = 2), worlds.map { it.name })), messages)
         assertEquals(2, snapshots.current().cleanup.lastDrop)
@@ -94,7 +94,7 @@ class CleanupPresentationTest {
         }
         val broadcasts = mutableListOf<Component>()
         val sink = object : MessageSender by plugin.services.commonPlatform.messageSender {
-            override fun broadcast(component: Component) { broadcasts += component }
+            override fun broadcastLocalized(render: (String?) -> Component?) { render(null)?.let(broadcasts::add) }
         }
         var tick: (() -> Unit)? = null
         Schedulers.init(object : Scheduler by plugin.services.commonPlatform.scheduler {
@@ -106,7 +106,7 @@ class CleanupPresentationTest {
         var now = ZonedDateTime.parse("2026-09-26T00:00:00Z")
         val snapshots = StatusSnapshotService()
         val coordinator = CleanupCoordinator(plugin.services.messages, snapshots) {}
-        val announcements = CleanupAnnouncementService(sink, info, { "" }, { "countdown:$it" }, { true })
+        val announcements = CleanupAnnouncementService(sink, info, { "" }, { _, seconds -> "countdown:$seconds" }, { true })
         val ticker = CleanupTicker(
             Schedulers.backend(), info, snapshots, { Config.current },
             coordinator::cleanScheduled, announcements::announceCountdown, { now },

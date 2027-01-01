@@ -1,0 +1,317 @@
+prefix: <gray>[<green>EClean</green>]</gray>
+debug_prefix: <gray>[<gold>ECleanDebug</gold>]</gray>
+
+common.hover.view_distribution: <gray>點一下查看各區塊的實體數量</gray>
+common.hover.view_world_status: <gray>點一下查看此世界的統計資料</gray>
+common.hover.view_chunk: <gray>點一下查看此區塊內的實體</gray>
+common.hover.tp: <gray>點一下傳送</gray>
+common.duration: "{hours} 小時 {minutes} 分鐘 {seconds} 秒"
+common.complete: "已完成"
+common.incomplete: "未完成"
+
+debug.console_enable: |-
+  <white>已暫時<green>啟用</green>除錯訊息。伺服器重新啟動後會套用原本的設定。再執行一次此指令即可<red>停用</red>。</white>
+  <gray>若要持續啟用，請將目前使用的設定組中的 global.debug 設為 true。</gray>
+debug.console_disable: |-
+  <white>已暫時<red>停用</red>除錯訊息。伺服器重新啟動後會套用原本的設定。再執行一次此指令即可<green>啟用</green>。</white>
+  <gray>若要持續停用，請將目前使用的設定組中的 global.debug 設為 false。</gray>
+debug.player_enable: <white>已<green>啟用</green>除錯訊息。再執行一次此指令即可<red>停用</red>。</white>
+debug.player_disable: <white>已<red>停用</red>除錯訊息。再執行一次此指令即可<green>啟用</green>。</white>
+debug.cleanup_batch: '本次批次清理的世界：{worlds}'
+debug.cleanup_batch_preview: '本次批次清理預覽的世界：{worlds}'
+debug.trash_collected: '已將 {count} 疊物品回收到垃圾桶。'
+debug.trash_cleared: '正在清空垃圾桶。'
+debug.item_despawned: '物品消失：{item}，世界：{world}'
+debug.trash_recovery: '回收到垃圾桶：{item}，世界：{world}'
+
+cleanup.countdown.60: "<gray>將在 <gold>1 分鐘</gold>後開始清理。</gray>"
+cleanup.countdown.30: "<gray>將在 <gold>30 秒</gold>後開始清理。</gray>"
+cleanup.countdown.10: "<gray>將在 <gold>10 秒</gold>後開始清理。</gray>"
+cleanup.countdown.0: "<yellow>正在清理……</yellow>"
+cleanup.finish.drop: '<white>共統計到 <gold>{total}</gold> 個掉落物實體，已清除 <gold>{cleaned}</gold> 個。</white>'
+cleanup.finish.living: '<white>共統計到 <gold>{total}</gold> 個生物實體，已清除 <gold>{cleaned}</gold> 個。</white>'
+cleanup.finish.chunk: '<white>已清除 <gold>{cleaned}</gold> 個過度聚集的實體。</white>'
+cleanup.finish.world: '<white>世界 {world} 清理完畢：已清除 {drop} 個掉落物實體、{living} 個生物實體及 {dense} 個過度聚集的實體。</white>'
+cleanup.alert.entity: '<red>實體數量過多：</red><white>世界 {world} 中的 {type} 已達 {count} 個。</white>'
+cleanup.alert.dense: '<red>偵測到實體過度聚集：</red><white>區塊 {chunk} 中的 {entity} 已達 {count} 個。</white>'
+cleanup.scope.worlds: "{count} 個世界"
+cleanup.summary.done: |-
+  <green>清理完畢</green> <dark_gray>·</dark_gray> <aqua>{scope}</aqua>
+    <gray>已清除：掉落物實體 <gold>{drop}</gold> 個 <dark_gray>·</dark_gray> 生物實體 <gold>{living}</gold> 個 <dark_gray>·</dark_gray> 過度聚集的實體 <gold>{dense}</gold> 個</gray>
+cleanup.summary.preview: |-
+  <aqua>清理預覽</aqua> <dark_gray>·</dark_gray> <aqua>{scope}</aqua>
+    <gray>預計清除：掉落物實體 <gold>{drop}</gold> 個 <dark_gray>·</dark_gray> 生物實體 <gold>{living}</gold> 個 <dark_gray>·</dark_gray> 過度聚集的實體 <gold>{dense}</gold> 個</gray>
+    <gray>這只是預覽，未清除任何實體。</gray>
+cleanup.summary.partial: |-
+    <yellow>這次操作未完全完成：有 <red>{failed}</red> 次失敗，略過 <gold>{skipped}</gold> 次區塊掃描。</yellow>
+    <gray>請執行 <yellow>/eclean history</yellow> 查看詳細紀錄。</gray>
+
+menu.dense.title: <gold>實體聚集偵測</gold>
+menu.dense.item.name: <gold>{type}</gold>
+menu.dense.item.lore: |-
+  <white>數量：{amount}</white>
+  <white>區塊：{chunk}</white>
+  <green>按左鍵傳送</green>
+  <yellow>按右鍵預覽清理範圍，確認後才會清理</yellow>
+menu.dense.prev.name: <gold>上一頁</gold>
+menu.dense.prev.lore: <white>點一下前往上一頁</white>
+menu.dense.next.name: <gold>下一頁</gold>
+menu.dense.next.lore: <white>點一下前往下一頁</white>
+menu.dense.temp.name: <gold>暫時傳送</gold>
+menu.dense.temp.lore: |-
+  <white>傳送成功後，會在 30 秒後自動回到原位。</white>
+  <white>點一下切換開關，關閉選單後會自動停用。</white>
+  <white>目前狀態：{status}</white>
+menu.dense.temp.status.true: <green>已啟用</green>
+menu.dense.temp.status.false: <red>已停用</red>
+menu.dense.clean: "<white>已清理區塊 {chunk} 內的 {type}：成功清除 {count} 個，另有 {failed} 個未能清除。</white>"
+menu.dense.confirm.title: <gold>確認清理過度聚集的實體</gold>
+menu.dense.confirm.target: <gold>清理範圍</gold>
+menu.dense.confirm.lore: |-
+  <white>區塊：{chunk}</white>
+  <white>實體類型：{type}，目前有 {total} 個</white>
+  <red>預計清除 {selected} 個</red>
+  <green>受規則保護或未超過數量上限，將保留 {retained} 個</green>
+  <gray>將依此世界的實體密度規則清理，請在 30 秒內確認。</gray>
+  <gray>只會清除預覽列入的實體，執行前會再次檢查保護規則。</gray>
+menu.dense.confirm.accept: <red>按左鍵確認清理</red>
+menu.dense.confirm.cancel: <green>取消並返回</green>
+menu.dense.nothing: <green>依目前規則，沒有需要清除的實體。</green>
+menu.dense.unavailable: |-
+  <yellow>這份預覽已失效，請重新預覽。</yellow>
+  <gray>可能是設定已變更、預覽已逾時、清理功能已停用，或區塊已卸載。</gray>
+
+menu.trashcan.title: <gold>共用垃圾桶</gold>
+menu.trashcan.item.lore: |-
+  <white>共有 {amount} 個</white>
+  <green>按左鍵取出 1 個</green>
+  <green>按右鍵取出半組</green>
+  <green>按 Shift+左鍵取出一整組</green>
+menu.trashcan.item.expire: '<gray>剩餘時間：{expire}</gray>'
+menu.trashcan.prev.name: <gold>上一頁</gold>
+menu.trashcan.prev.lore: <white>點一下前往上一頁</white>
+menu.trashcan.next.name: <gold>下一頁</gold>
+menu.trashcan.next.lore: <white>點一下前往下一頁</white>
+menu.trashcan.category.name: <gold>分類</gold>
+menu.trashcan.category.all: <white>全部</white>
+menu.trashcan.category.block: <white>方塊</white>
+menu.trashcan.category.equipment: <white>裝備</white>
+menu.trashcan.category.food: <white>食物</white>
+menu.trashcan.category.tool: <white>工具</white>
+menu.trashcan.category.misc: <white>其他</white>
+menu.trashcan.category.lore: |-
+  <gray>目前分類：{category}</gray>
+
+  <yellow>點一下切換分類</yellow>
+
+  <gray>所有玩家都能取用垃圾桶裡的物品。</gray>
+  <gray>物品到期後會自動移除。伺服器重新啟動時會清空垃圾桶。</gray>
+menu.trashcan.sort.name: <gold>排序</gold>
+menu.trashcan.sort.count_desc: <white>數量由多到少</white>
+menu.trashcan.sort.name_asc: <white>依物品 ID</white>
+menu.trashcan.sort.time_asc: <white>剩餘時間由短到長</white>
+menu.trashcan.sort.lore: |-
+  <gray>目前排序：{sort}</gray>
+
+  <yellow>點一下切換排序方式</yellow>
+
+  <gray>點選下方物品欄中的物品，即可放入垃圾桶：</gray>
+  <white>左鍵放入 1 個、右鍵放入半組、Shift+左鍵放入一整組。</white>
+menu.trashcan.search.name: <gold>搜尋</gold>
+menu.trashcan.search.dialog.lore: |-
+  <gray>依物品名稱或 ID 搜尋。</gray>
+  <yellow>點一下開啟僅自己可見的搜尋視窗。</yellow>
+menu.trashcan.search.dialog.active: |-
+  <white>目前篩選條件：{query}</white>
+  <gray>左鍵清除 · 右鍵修改</gray>
+menu.trashcan.search.dialog.title: <gold>垃圾桶 · 物品搜尋</gold>
+menu.trashcan.search.dialog.hint: <gray>可輸入目前 Minecraft 語言的物品名稱，或輸入 ID，例如 minecraft:diamond。</gray>
+menu.trashcan.search.dialog.query: 物品名稱或 ID
+menu.trashcan.search.dialog.submit: 搜尋
+menu.trashcan.search.dialog.cancel: 返回垃圾桶
+menu.trashcan.search.dialog.retry: 修改搜尋條件
+menu.trashcan.search.dialog.matches: <white>有多種物品符合條件，請從下方選擇。</white>
+menu.trashcan.search.dialog.suggestions: <yellow>找不到符合的物品。你要找的是下列其中一項嗎？</yellow>
+menu.trashcan.search.dialog.not_found: <gray>垃圾桶裡沒有符合的物品。請試試其他名稱或 ID。</gray>
+menu.trashcan.search.dialog.empty: <gray>請輸入物品名稱或 ID 來搜尋。</gray>
+menu.trashcan.search.dialog.limited: <gray>只顯示前幾筆結果。請縮小搜尋範圍，找出想要的物品。</gray>
+menu.trashcan.deposit_failed: <red>無法放入物品，請稍後再試。</red>
+menu.trashcan.empty.name: <gray>沒有可顯示的物品</gray>
+menu.trashcan.empty.lore: |-
+  <gray>垃圾桶是空的，或沒有物品符合目前的篩選條件。</gray>
+  <gray>請試試其他分類，或清除搜尋條件。</gray>
+  <yellow>點選下方物品欄中的物品，即可放入垃圾桶。</yellow>
+
+menu.page.position: "<gray>第 <white>{page}</white> 頁，共 <white>{pages}</white> 頁</gray>"
+menu.page.first: <gray>目前已在第一頁</gray>
+menu.page.last: <gray>目前已在最後一頁</gray>
+menu.stats.title: <gold>實體統計 - {world}</gold>
+menu.stats.item.name: <gold>{type}</gold>
+menu.stats.item.lore: |-
+  <white>世界：{world}</white>
+  <white>數量：{count}</white>
+  <gray>點一下查看各區塊的實體數量</gray>
+menu.stats.item.lore_blocked: |-
+  <white>世界：{world}</white>
+  <white>數量：{count}</white>
+  <gray>你沒有查看實體分布的權限。</gray>
+
+command.no_permission: <red>你沒有使用此指令的權限。</red>
+command.player_only: <red>只有玩家可以執行此指令。</red>
+command.invalid.number: '<red>{number} 不是有效的數字。</red>'
+command.invalid.entity_type: <red><yellow>{type}</yellow> 不是有效的實體類型。</red>
+command.invalid.world: <red>找不到名為 <yellow>{world}</yellow> 的世界。</red>
+command.reload_done: <green>已重新載入設定與語言檔。</green>
+command.reload_failed: '<red>無法載入設定，將繼續使用原本的設定。原因：{reason}</red>'
+command.stats_collect_failed: <red>無法取得世界的統計資料，請稍後再試。</red>
+
+command.trash_disable: <yellow>垃圾桶功能已停用。</yellow>
+command.trash_open: <green>已開啟垃圾桶。</green>
+command.trash_clean_done: <green>已清空垃圾桶。</green>
+command.trash_stats_empty: <gray>垃圾桶是空的。</gray>
+command.trash_stats_header: <aqua>垃圾桶物品統計（共 {count} 種）</aqua>
+command.trash_stats_line: '<white>{item} × {amount}</white> <gray>剩餘時間：{expire}</gray>'
+command.trash_never_expire: "沒有到期時間，伺服器重新啟動時會清空"
+command.trash_preview: "<white>垃圾桶裡共有 {count} 件物品。這只是預覽，未清空垃圾桶。</white>"
+command.trash_cleared: "<white>已清空垃圾桶，共清除 {count} 件物品。</white>"
+
+command.clean_done: <yellow>這次清理已結束。請執行 /eclean history 查看各世界的詳細結果。</yellow>
+command.clean_dry_done: <green>預覽完畢，未清除任何實體。</green>
+command.clean_dry_living: '<green>預覽：在 {worlds} 個世界共統計到 <gold>{total}</gold> 個生物實體，預計清除 <gold>{cleaned}</gold> 個。</green>'
+command.clean_dry_drop: '<green>預覽：在 {worlds} 個世界共統計到 <gold>{total}</gold> 個掉落物實體，預計清除 <gold>{cleaned}</gold> 個。</green>'
+command.clean_dry_chunk: '<green>預覽：有 {regions} 處實體過度聚集，預計清除 <gold>{cleaned}</gold> 個實體。</green>'
+command.clean_world_result: '<green>共統計到 {total} 個實體，已清除 {cleaned} 個。</green>'
+command.clean_world_chunk_result: '<green>已清除 {cleaned} 個過度聚集的實體。</green>'
+command.clean_result: |-
+  <green>清理結果</green> <dark_gray>·</dark_gray> <gray>已清除 <gold>{cleaned}</gold> 個實體</gray>
+  <gray>清除失敗：<red>{failed}</red> 次；略過 <yellow>{skipped}</yellow> 次區塊掃描；狀態：{status}</gray>
+command.clean_preview_result: |-
+  <aqua>清理預覽</aqua> <dark_gray>·</dark_gray> <gray>預計清除 <gold>{cleaned}</gold> 個實體</gray>
+  <gray>失敗：<red>{failed}</red> 次；略過 <yellow>{skipped}</yellow> 次區塊掃描；狀態：{status}</gray>
+  <gray>這只是預覽，未清除任何實體。</gray>
+
+command.status.header: <gold>全伺服器統計</gold>
+command.status.world: '<white>世界 <gold>{world}</gold>：有 {entities} 個實體；已載入 {chunks} 個區塊，其中 {force} 個為強制載入。</white>'
+command.status.total: '<white>全伺服器共有 <gold>{total}</gold> 個實體。</white>'
+command.history_empty: <gray>目前沒有清理紀錄。</gray>
+command.history_header: |-
+  <gold>最近的清理紀錄</gold>
+  <gray>清理紀錄依世界和模組分開記錄。掉落物以實體數量計算，垃圾桶以物品件數計算。</gray>
+command.history_line: |-
+  <white>{time} [{source}/{kind}] 操作者：{actor}；世界：{world}；範圍：{scope}；設定版本：{revision}；耗時：{duration} 毫秒；狀態：{status}</white>
+  <gray>已清除：掉落物實體 {drop} 個、生物實體 {living} 個、過度聚集的實體 {chunk} 個、垃圾桶物品 {trash} 件；清除失敗 {failed} 次，略過 {skipped} 次區塊掃描。</gray>
+command.history.source.internal: 內部處理
+command.history.source.command: 指令
+command.history.source.scheduled: 排程
+command.history.source.menu: 選單
+command.history.kind.all: 所有模組
+command.history.kind.drop: 掉落物
+command.history.kind.living: 生物實體
+command.history.kind.density: 過度聚集的實體
+command.history.kind.trash: 垃圾桶
+command.history.unspecified: 未指定
+command.top_header: <gold>數量排行（{type}）</gold>
+command.top.type.entity: 實體類型
+command.top.type.chunk: 區塊
+command.top_entity: '<white>{rank}. {type}：{count} 個實體</white>'
+command.top_chunk: '<white>{rank}. 世界 {world}，座標 X: {x} Z: {z}，共 {count} 個實體</white>'
+command.players_header: <gold>{world}</gold>：{lines}
+command.player_location: '  <aqua>{player}</aqua><white>：X: {x} Y: {y} Z: {z}</white>'
+
+command.teleport.done: <green>傳送成功。</green>
+command.teleport.temp: <green>傳送成功，30 秒後會自動回到傳送前的位置。</green>
+command.teleport.cover: <green>傳送成功，30 秒後會回到第一次暫時傳送前的位置。</green>
+command.teleport.back: <green>已回到傳送前的位置。</green>
+command.teleport.failed: <red>傳送失敗，請檢查目的地與伺服器的傳送限制。</red>
+command.teleport.return_failed: <red>無法回到原位。原位置已保留，若在伺服器重新啟動前再次登入，將重試傳送。</red>
+command.teleport.busy: <yellow>正在傳送，請稍後再試。</yellow>
+
+command.stats.spacing: <gray>、</gray>
+command.stats.content: '<white>{type}：{count} 個實體</white>'
+command.stats.empty: <gray>找不到符合條件的統計資料。</gray>
+command.stats.world: |-
+  <white>世界 <green>{world}</green> 已載入 {count} 個區塊，其中 {force} 個為強制載入。</white>
+  <aqua>實體統計：</aqua>
+  {entity}
+command.stats.entity: |-
+  <white><yellow>{type}</yellow> 在各區塊的分布：</white>
+  {entity}
+command.stats.entity_locations: |-
+  <white><yellow>{type}</yellow> 在此區塊的位置：</white>
+  {entity}
+command.stats.entity_location: '<white>{type} 的座標：X: {x}、Y: {y}、Z: {z}</white>'
+
+command.usage.debug: <green>/eclean debug</green> <white>啟用或停用除錯訊息</white>
+command.usage.reload: <green>/eclean reload</green> <white>重新載入設定與語言檔</white>
+command.usage.trash: |-
+  <green>/eclean trash [open]</green> <white>開啟共用垃圾桶</white>
+  <green>/eclean trash stats</green> <white>查看物品數量與剩餘時間</white>
+command.usage.players: <green>/eclean players</green> <white>查看線上玩家及其位置</white>
+command.usage.show: <green>/eclean show</green> <white>開啟實體聚集偵測選單</white>
+command.usage.stats: |-
+  <green>/eclean stats [world]</green> <white>查看目前或指定世界的實體與區塊統計</white>
+  <green>/eclean stats gui [world]</green> <white>開啟統計選單；查看其他世界需要 stats.world 權限</white>
+command.usage.entity: |-
+  <green>/eclean entity [type] [world] [min-count]</green> <white>查看各區塊的實體數量，只顯示超過 min-count 的區塊（預設為 0）</white>
+  <green>/eclean entity [type] [world] [chunk-x] [chunk-z]</green> <white>查看指定區塊內的實體座標</white>
+command.usage.clean: |-
+  <green>/eclean clean [all|entity|drop|chunk] [world] [--preview]</green> <white>立即清理；加上 --preview 則只預覽，不清除實體</white>
+  <gray>--preview 可放在 clean 之後的任何位置。</gray>
+  <green>/eclean clean trash [--preview]</green> <white>清空共用垃圾桶；加上 --preview 則只查看物品數量，不清空</white>
+command.usage.status: |-
+  <green>/eclean status all</green> <white>查看全伺服器的統計資料</white>
+  <green>/eclean status <world></green> <white>查看指定世界的統計資料</white>
+command.usage.history: <green>/eclean history [amount]</green> <white>查看最近的清理紀錄</white>
+command.usage.top: |-
+  <green>/eclean top entity|chunk [amount] [world]</green> <white>按數量列出實體或區塊排行，預設顯示全伺服器前 10 名。</white>
+  <gray>數量須介於 1–100。指定世界前須先填數量，例如 /eclean top entity 10 world。</gray>
+command.usage.teleport: '<green>/eclean tp <world> <x> <y> <z></green> <white>傳送到指定世界的座標</white>'
+command.usage.config: |-
+  <green>/eclean config show</green> <white>查看目前使用的設定組與檔案路徑</white>
+  <green>/eclean config validate</green> <white>檢查設定檔與語言檔是否有錯誤</white>
+  <green>/eclean config diff</green> <white>查看檔案中尚未生效的變更</white>
+  <green>/eclean config effective [world]</green> <white>查看目前生效的規則及其來源</white>
+  <green>/eclean config profile normal|dev</green> <white>切換設定組並立即重新載入</white>
+
+command.config.show: <gold>EClean 設定組</gold>
+command.config.current: '<white>目前使用的設定組：<yellow>{profile}</yellow></white>'
+command.config.normal_path: '<white>normal 設定檔：<gray>{path}</gray></white>'
+command.config.dev_path: '<white>dev 設定目錄：<gray>{path}</gray></white>'
+command.config.switched: <green>已切換至 <yellow>{profile}</yellow> 設定組，並重新載入設定。</green>
+command.config.already: <yellow>目前已在使用 {profile} 設定組。</yellow>
+command.config.invalid_profile: '<red>無效的設定組：{value}。請選擇 normal 或 dev。</red>'
+command.config.valid: "<green>{profile} 設定組與語言檔均已通過驗證。這次只做檢查，未套用變更。</green>"
+command.config.invalid: "<red>設定驗證失敗：{reason}。目前生效的設定未變更。</red>"
+command.config.diff: "<yellow>設定檔與目前生效的設定有以下差異：{changes}。這些變更尚未套用。</yellow>"
+command.config.diff_none: <green>設定檔與目前生效的設定相同。</green>
+command.config.diff_section: "<gold>{section}：- 代表目前生效的設定；+ 代表檔案中的變更。重新載入成功後，變更才會生效。</gold>"
+command.config.effective: "<gold>目前生效的設定：設定組 {profile}、版本 {revision}、世界 {world}（* 代表預設規則）。</gold>"
+command.config.source: "<gray>{field} 的來源：{source}</gray>"
+command.config.source.enabled: '<gray>{field}：模組必須啟用，世界不得符合 disabledWorlds 的條件，且 {override} 不可為 false。</gray>'
+command.config.source.update: '<gray>{field}：advanced.update.enabled 與舊版設定 global.updateCheck 都必須為 true。</gray>'
+command.config.source.type_rules: '<gray>{field}：typeRules[type] 優先於 maxDistance；受保護的實體類型仍會保留。</gray>'
+command.config.line: "<white>{line}</white>"
+command.config.semantics: |-
+  <gray>normal 與 dev 是兩套獨立的設定組，切換時不會沿用另一組的設定。</gray>
+  <gray>mode 的優先順序高於舊版 blacklistMode：remove-matching 會清除符合條件的實體；keep-matching 則會保留。</gray>
+  <gray>過度聚集的實體另有保護規則。數量上限會依設定中的順序套用。</gray>
+  <gray>每種實體的數量會分別判斷是否達到警示門檻。</gray>
+
+update.available: "<yellow>有新版本 {latest}。目前版本：{current}。下載網址：{url}</yellow>"
+update.failed: "<yellow>無法檢查更新：{reason}。下次檢查時會自動重試。</yellow>"
+update.rate_limited: "已達 GitHub API 請求次數上限"
+system.started: 已啟用 EClean Modern。
+system.stopped: 已停用 EClean Modern。
+system.config_rejected: 無法載入設定，已暫停清理與回收功能。請修正檔案後執行 /eclean reload。
+
+diagnostic.error.range: '{field} 必須介於 {min} 與 {max} 之間。'
+diagnostic.error.nonnegative: '{field} 不可為負數。'
+diagnostic.error.distance: '{field} 必須是大於或等於 0 的有限距離值。'
+diagnostic.error.locale: '{field} 必須是語言代碼，不可填寫檔案路徑。'
+diagnostic.error.cron: 'cleanup.cron 中的 Quartz 運算式無效：{reason}'
+diagnostic.error.cron_conflict: 'perWorld.intervalSeconds 不可與 cleanup.cron 同時使用。'
+diagnostic.error.blank_world: 'perWorld.worlds 中有空白的世界名稱。'
+diagnostic.error.menu_color: 'advanced.menu 中的每個顏色都必須以單一 MiniMessage 顏色標籤指定。'
+diagnostic.error.missing_file: '缺少必要檔案：{file}。'
+diagnostic.error.empty_file: '檔案 {file} 沒有內容。'
+diagnostic.error.yaml: '無法讀取 {file} 中的 YAML：{reason}'

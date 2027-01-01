@@ -2,6 +2,7 @@ prefix: <gray>[<green>EClean</green>]</gray>
 debug_prefix: <gray>[<gold>ECleanDebug</gold>]</gray>
 
 common.hover.view_distribution: <gray>点击查看各区块的实体数量</gray>
+common.hover.view_world_status: <gray>点击查看此世界的统计</gray>
 common.hover.view_chunk: <gray>点击查看该区块内的实体</gray>
 common.hover.tp: <gray>点击传送</gray>
 common.duration: "{hours} 小时 {minutes} 分 {seconds} 秒"
@@ -16,6 +17,12 @@ debug.console_disable: |-
   <gray>如需永久关闭，请将当前配置预设中的 global.debug 设为 false。</gray>
 debug.player_enable: <white>已<green>开启</green>调试消息，再次执行此命令可<red>关闭</red>。</white>
 debug.player_disable: <white>已<red>关闭</red>调试消息，再次执行此命令可<green>开启</green>。</white>
+debug.cleanup_batch: '开始清理：{worlds}'
+debug.cleanup_batch_preview: '开始清理预演：{worlds}'
+debug.trash_collected: '已收集 {count} 组物品到垃圾桶。'
+debug.trash_cleared: '正在清空垃圾桶。'
+debug.item_despawned: '物品自然消失：{item}，世界：{world}'
+debug.trash_recovery: '垃圾桶回收：{item}，世界：{world}'
 
 cleanup.countdown.60: "<gray>将在 <gold>1 分钟</gold>后开始清理。</gray>"
 cleanup.countdown.30: "<gray>将在 <gold>30 秒</gold>后开始清理。</gray>"
@@ -193,7 +200,19 @@ command.history_header: |-
 command.history_line: |-
   <white>{time} [{source}/{kind}] 操作者：{actor}；世界：{world}；范围：{scope}；配置版本：{revision}；耗时：{duration} 毫秒；状态：{status}</white>
   <gray>清理数量：掉落物 {drop} 个，生物 {living} 个，密集实体 {chunk} 个，垃圾桶物品 {trash} 件；删除失败 {failed} 次，跳过 {skipped} 次区块扫描。</gray>
+command.history.source.internal: 内部触发
+command.history.source.command: 命令
+command.history.source.scheduled: 定时任务
+command.history.source.menu: 菜单
+command.history.kind.all: 所有模块
+command.history.kind.drop: 掉落物
+command.history.kind.living: 生物
+command.history.kind.density: 密集实体
+command.history.kind.trash: 垃圾桶
+command.history.unspecified: 未指定
 command.top_header: <gold>数量排行（{type}）</gold>
+command.top.type.entity: 实体类型
+command.top.type.chunk: 区块
 command.top_entity: '<white>{rank}. {type}：{count} 个</white>'
 command.top_chunk: '<white>{rank}. 世界 {world}，坐标 X: {x} Z: {z}，共 {count} 个实体</white>'
 command.players_header: <gold>{world}</gold>：{lines}
@@ -217,6 +236,10 @@ command.stats.world: |-
 command.stats.entity: |-
   <white><yellow>{type}</yellow> 的区块分布：</white>
   {entity}
+command.stats.entity_locations: |-
+  <white>此区块中 <yellow>{type}</yellow> 的坐标：</white>
+  {entity}
+command.stats.entity_location: '<white>{type} 的坐标：X: {x}，Y: {y}，Z: {z}</white>'
 
 command.usage.debug: <green>/eclean debug</green> <white>开启或关闭调试消息</white>
 command.usage.reload: <green>/eclean reload</green> <white>重新加载配置和语言文件</white>
@@ -260,9 +283,13 @@ command.config.invalid_profile: '<red>无效的配置预设：{value}，请选�
 command.config.valid: "<green>{profile} 配置和语言文件检查通过；本次仅检查，未应用修改。</green>"
 command.config.invalid: "<red>配置检查失败：{reason}。仍使用当前配置。</red>"
 command.config.diff: "<yellow>配置文件与当前生效配置的差异：{changes}。以下修改尚未生效。</yellow>"
+command.config.diff_none: <green>配置文件与当前生效的配置一致。</green>
 command.config.diff_section: "<gold>{section}：- 表示当前生效的配置，+ 表示文件中的修改；重新加载成功后生效。</gold>"
 command.config.effective: "<gold>当前生效的配置：预设 {profile}，配置版本 {revision}，世界 {world}（* 表示默认规则）。</gold>"
 command.config.source: "<gray>{field} 来自：{source}</gray>"
+command.config.source.enabled: '<gray>{field}：模块必须启用，世界不能匹配 disabledWorlds，且 {override} 不能为 false。</gray>'
+command.config.source.update: '<gray>{field}：advanced.update.enabled 与旧版配置项 global.updateCheck 都必须为 true。</gray>'
+command.config.source.type_rules: '<gray>{field}：typeRules[type] 优先于 maxDistance，受保护的类型仍会保留。</gray>'
 command.config.line: "<white>{line}</white>"
 command.config.semantics: |-
   <gray>normal 和 dev 是两套独立配置，切换时不会互相继承。</gray>
@@ -273,3 +300,18 @@ command.config.semantics: |-
 update.available: "<yellow>发现新版本 {latest}，当前版本为 {current}。下载地址：{url}</yellow>"
 update.failed: "<yellow>检查更新失败：{reason}。下次检查时将自动重试。</yellow>"
 update.rate_limited: "GitHub API 请求次数已达到上限"
+system.started: EClean Modern 已启用。
+system.stopped: EClean Modern 已停用。
+system.config_rejected: 无法加载配置，已暂停清理和回收。请修正配置文件后执行 /eclean reload。
+
+diagnostic.error.range: '{field} 的值必须介于 {min} 和 {max} 之间。'
+diagnostic.error.nonnegative: '{field} 不能为负数。'
+diagnostic.error.distance: '{field} 必须是有限的非负距离。'
+diagnostic.error.locale: '{field} 必须是语言代码，不能是文件路径。'
+diagnostic.error.cron: 'cleanup.cron 中的 Quartz 表达式无效：{reason}'
+diagnostic.error.cron_conflict: 'perWorld.intervalSeconds 不能与 cleanup.cron 同时使用。'
+diagnostic.error.blank_world: 'perWorld.worlds 中有一个空白的世界名称。'
+diagnostic.error.menu_color: 'advanced.menu 中的每种颜色都必须是单个 MiniMessage 颜色标签。'
+diagnostic.error.missing_file: '缺少所需文件：{file}。'
+diagnostic.error.empty_file: '文件 {file} 为空。'
+diagnostic.error.yaml: '无法读取文件 {file} 中的 YAML：{reason}'

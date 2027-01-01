@@ -16,22 +16,31 @@ class DefaultCleanupCommandService(
     private val dropService: (CleanupContext) -> DropCleanupOperations,
     private val trashCount: () -> Long,
     private val clearTrash: () -> Long,
-    private val translate: (String, List<Pair<String, Any?>>) -> String,
+    private val translate: (String?, String, List<Pair<String, Any?>>) -> String,
 ) : CleanupCommandService {
     override fun worldExists(world: String) = worldExists.invoke(world)
 
     private fun context(sender: CommonCommandSender) = CleanupContext("command", sender.name)
-    private fun text(key: String, vararg args: Pair<String, Any?>) = translate(key, args.toList())
-    private fun send(sender: CommonCommandSender, message: String) =
-        sender.sendMessage(miniMessage.deserialize("${text("prefix")} $message"))
+    private fun text(locale: String?, key: String, vararg args: Pair<String, Any?>) = translate(locale, key, args.toList())
+
+    private fun send(sender: CommonCommandSender, render: (String?) -> String) {
+        val locale = sender.locale
+        sender.sendMessage(miniMessage.deserialize("${text(locale, "prefix")} ${render(locale)}"))
+    }
+
     private fun sendKey(sender: CommonCommandSender, key: String, vararg args: Pair<String, Any?>) =
-        send(sender, text(key, *args))
+        send(sender) { locale -> text(locale, key, *args) }
+
+    private fun sendSummary(sender: CommonCommandSender, result: CleanupSummary, worlds: List<String>, dryRun: Boolean) =
+        send(sender) { locale ->
+            formatCleanupSummary(result, worlds, dryRun) { key, args -> translate(locale, key, args) }
+        }
 
     override fun cleanAll(sender: CommonCommandSender, dryRun: Boolean) {
         val worlds = worldAccess.worldNames()
         cleanBatch(dryRun, null, context(sender)) { result ->
             if (dryRun || (!environment.config().cleanup.broadcastWhenNoPlayers && !serverInfo.hasOnlinePlayers)) {
-                send(sender, formatCleanupSummary(result, worlds, dryRun, translate))
+                sendSummary(sender, result, worlds, dryRun)
             }
         }
     }
@@ -39,16 +48,17 @@ class DefaultCleanupCommandService(
     override fun cleanAllInWorld(sender: CommonCommandSender, world: String, dryRun: Boolean) {
         cleanBatch(dryRun, world, context(sender)) { result ->
             if (dryRun || (!environment.config().cleanup.broadcastWhenNoPlayers && !serverInfo.hasOnlinePlayers)) {
-                send(sender, formatCleanupSummary(result, listOf(world), dryRun, translate))
+                sendSummary(sender, result, listOf(world), dryRun)
             }
         }
     }
 
-    private fun result(sender: CommonCommandSender, dryRun: Boolean, cleaned: Int, failed: Int, skipped: Int, incomplete: Boolean) {
-        sendKey(sender, if (dryRun) "command.clean_preview_result" else "command.clean_result",
-            "cleaned" to cleaned, "failed" to failed, "skipped" to skipped,
-            "status" to RichText(text(if (incomplete) "common.incomplete" else "common.complete")))
-    }
+    private fun result(sender: CommonCommandSender, dryRun: Boolean, cleaned: Int, failed: Int, skipped: Int, incomplete: Boolean) =
+        send(sender) { locale ->
+            text(locale, if (dryRun) "command.clean_preview_result" else "command.clean_result",
+                "cleaned" to cleaned, "failed" to failed, "skipped" to skipped,
+                "status" to RichText(text(locale, if (incomplete) "common.incomplete" else "common.complete")))
+        }
 
     override fun cleanEntity(sender: CommonCommandSender, world: String?, dryRun: Boolean) {
         val service = AuditedLivingCleanup(context(sender), environment)

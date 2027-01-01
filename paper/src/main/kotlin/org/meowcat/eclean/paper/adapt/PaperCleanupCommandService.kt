@@ -23,5 +23,5 @@ class PaperCleanupCommandService(
     dropService = { DropCleanupService(it, environment = environment) },
     trashCount = environment.trashStore::totalCount,
     clearTrash = environment.trashcan::clearAll,
-    translate = { key, args -> MLang.get(key, *args.toTypedArray()) },
+    translate = { locale, key, args -> MLang.getFor(locale, key, *args.toTypedArray()) },
 )

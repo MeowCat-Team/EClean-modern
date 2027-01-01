@@ -11,7 +11,8 @@
 
 # 全局设置
 global:
-  # 语言: zh_cn / en_us
+  # 控制台和未匹配到翻译的玩家使用此语言。其他玩家自动使用 Minecraft 客户端语言。
+  # 内置：zh_cn, zh_tw, en_us, ja_jp, ko_kr, de_de, fr_fr, es_es, pt_br, ru_ru
   language: zh_cn
   # 调试模式
   debug: false

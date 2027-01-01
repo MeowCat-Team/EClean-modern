@@ -283,7 +283,7 @@ def main() -> None:
     custom = '{text:"EClean smoke"}' if modern_text else "'{\"text\":\"EClean smoke\"}'"
     name = '{text:"Protected zombie"}' if modern_text else "'{\"text\":\"Protected zombie\"}'"
     try:
-        wait_for(r"EClean-Modern enabled\. Author: 404E", 360)
+        wait_for(r"EClean Modern enabled\.", 360)
         wait_for(r"Done \(", 180)
         completed.append("packaged-plugin-load")
         send("eclean config validate")
@@ -313,7 +313,8 @@ def main() -> None:
             wait_for(r"Summoned new")
             marker('if entity @e[tag=eclean_smoke]', "DROP_EXISTS")
             send("eclean entity ITEM smoke-world 0 0")
-            wait_for(r"ITEM @")
+            wait_for(r"Locations of .* in this chunk:")
+            wait_for(r"(?:ITEM|Item).* at X:")
             send("eclean top entity 5 smoke-world")
             wait_for(r"Ranked by Count")
             cleanup("drop", 1, preview=True)
@@ -379,7 +380,7 @@ def main() -> None:
             wait_for(r"Configuration and language files reloaded")
             completed.append("failed-reload-preserves-active-revision")
         send("stop")
-        wait_for(r"EClean-Modern disabled")
+        wait_for(r"EClean Modern disabled\.")
         process.wait(timeout=90)
         thread.join(timeout=5)
         if process.returncode != 0:

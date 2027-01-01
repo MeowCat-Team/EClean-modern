@@ -18,17 +18,33 @@ fun ConfigBundle.sections(): Map<ConfigSection, String> = linkedMapOf(
     ConfigSection.ADVANCED to diagnosticYaml.encodeToString(AdvancedConfig.serializer(), advanced),
 )
 
-data class EffectiveConfiguration(val bundle: ConfigBundle, val sources: Map<String, String>)
+/** A source is either a literal YAML path or an explanation rendered in the caller's language. */
+sealed interface ConfigurationSource {
+    data class Path(val value: String) : ConfigurationSource
+    data class ModuleEnabled(val worldOverridePath: String) : ConfigurationSource
+    data object UpdateEnabled : ConfigurationSource
+    data object TypeRules : ConfigurationSource
+}
+
+data class EffectiveConfiguration(val bundle: ConfigBundle, val sources: Map<String, ConfigurationSource>)
 
 fun ConfigBundle.effective(world: String): EffectiveConfiguration {
     val override = perWorld.worlds[world]
     val sources = linkedMapOf(
-        "enabled" to "module.enabled AND disabledWorlds AND perWorld.worlds.$world.enabled",
-        "intervalSeconds" to (if (cleanup.cron != null) "cleanup.cron" else if (override?.intervalSeconds != null) "perWorld.worlds.$world.intervalSeconds" else "cleanup.intervalSeconds"),
-        "drop.maxDistance" to (if (override?.dropMaxDistance != null) "perWorld.worlds.$world.dropMaxDistance" else "drop.maxDistance"),
-        "living.maxDistance" to (if (override?.livingMaxDistance != null) "perWorld.worlds.$world.livingMaxDistance" else "living.maxDistance"),
-        "update.enabled" to "advanced.update.enabled AND global.updateCheck (legacy)",
-        "typeRules" to "typeRules[type] overrides maxDistance; protected types are still retained",
+        "enabled" to ConfigurationSource.ModuleEnabled("perWorld.worlds.$world.enabled"),
+        "intervalSeconds" to ConfigurationSource.Path(when {
+            cleanup.cron != null -> "cleanup.cron"
+            override?.intervalSeconds != null -> "perWorld.worlds.$world.intervalSeconds"
+            else -> "cleanup.intervalSeconds"
+        }),
+        "drop.maxDistance" to ConfigurationSource.Path(
+            if (override?.dropMaxDistance != null) "perWorld.worlds.$world.dropMaxDistance" else "drop.maxDistance"
+        ),
+        "living.maxDistance" to ConfigurationSource.Path(
+            if (override?.livingMaxDistance != null) "perWorld.worlds.$world.livingMaxDistance" else "living.maxDistance"
+        ),
+        "update.enabled" to ConfigurationSource.UpdateEnabled,
+        "typeRules" to ConfigurationSource.TypeRules,
     )
     return EffectiveConfiguration(copy(
         cleanup = cleanup.copy(intervalSeconds = override?.intervalSeconds ?: cleanup.intervalSeconds),

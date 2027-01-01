@@ -6,10 +6,10 @@ import org.bukkit.event.inventory.ClickType
 import org.meowcat.eclean.PL
 import org.meowcat.eclean.command.PermissionNode
 import org.meowcat.eclean.command.hasPermission
-import org.meowcat.eclean.lang.MLang
 import org.meowcat.eclean.feature.cleanup.chunk.DenseCleanupService
 import org.meowcat.eclean.menu.MenuManager
 import org.meowcat.eclean.platform.Schedulers
+import org.meowcat.eclean.platform.captureLocale
 import org.meowcat.eclean.platform.execution.ChunkRef
 import org.meowcat.eclean.ui.UiPager
 
@@ -45,13 +45,13 @@ class DenseZone(
     fun updateEntry(chunk: ChunkRef, type: String, count: Int) {
         val index = data.indexOfFirst { it.chunk == chunk && it.type == type }
         if (index < 0) return
-        if (count == 0) data.removeAt(index) else data[index] = EntityInfo(type, count, chunk)
+        if (count == 0) data.removeAt(index) else data[index] = EntityInfo(type, count, chunk, menu.locale)
         pager.clampPage()
     }
 
     private fun handleRightClick(player: Player, chunkRef: ChunkRef, type: String) {
         if (!player.hasPermission(PermissionNode.SHOW_CLEAN)) {
-            PL.services.messages.send(player, MLang["command.no_permission"])
+            PL.services.messages.sendKey(player, "command.no_permission")
             return
         }
         cleanup.preview(chunkRef, type) { plan ->
@@ -59,9 +59,9 @@ class DenseZone(
                 if (!player.isOnline || MenuManager.getOpenMenu(player) !== menu) return@runForEntity
                 if (!player.hasPermission(PermissionNode.SHOW_CLEAN)) return@runForEntity
                 when {
-                    plan == null -> PL.services.messages.send(player, MLang["menu.dense.unavailable"])
-                    plan.selectedIds.isEmpty() -> PL.services.messages.send(player, MLang["menu.dense.nothing"])
-                    else -> MenuManager.openMenu(DenseCleanupConfirmMenu(player.uniqueId, menu, plan, cleanup), player)
+                    plan == null -> PL.services.messages.sendKey(player, "menu.dense.unavailable")
+                    plan.selectedIds.isEmpty() -> PL.services.messages.sendKey(player, "menu.dense.nothing")
+                    else -> MenuManager.openMenu(DenseCleanupConfirmMenu(player.uniqueId, menu, plan, cleanup, player.captureLocale()), player)
                 }
             }
         }
@@ -69,7 +69,7 @@ class DenseZone(
 
     private fun handleTeleport(player: Player, chunkRef: ChunkRef, temp: Boolean) {
         if (!player.hasPermission(PermissionNode.SHOW_TELEPORT)) {
-            PL.services.messages.send(player, MLang["command.no_permission"])
+            PL.services.messages.sendKey(player, "command.no_permission")
             player.closeInventory()
             return
         }
@@ -82,10 +82,8 @@ class DenseZone(
             val target = Location(world, x + 0.5, y + 1.0, z + 0.5)
             if (!temp) {
                 PL.services.playerTeleportService.teleport(player, target).whenComplete { success, error ->
-                    Schedulers.runForEntity(player) {
-                        if (player.isOnline) PL.services.messages.send(player, MLang[
-                            if (success == true && error == null) "command.teleport.done" else "command.teleport.failed"])
-                    }
+                    PL.services.messages.sendKey(player,
+                        if (success == true && error == null) "command.teleport.done" else "command.teleport.failed")
                 }
             } else {
                 PL.services.temporaryReturnService.teleportWithReturn(player, target, 600)

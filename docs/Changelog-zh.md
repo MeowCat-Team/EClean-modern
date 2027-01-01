@@ -13,6 +13,7 @@
 
 - **Minecraft 26.4**：新增 Fabric 和 NeoForge（Beta）服务端版本，旧版产物继续提供。Fabric 需要 Fabric Loader 0.20.1 或更新版本，以及与游戏版本匹配的 Fabric API。
 - **Paper**：已测试范围扩展至 1.21.5–26.4，其中 26.4 测试的是 build 65（Alpha）。
+- **玩家语言**：命令、菜单和公告自动跟随玩家的 Minecraft 语言，内置 10 种翻译；控制台仍用服务器配置的语言。
 
 ### 修复
 

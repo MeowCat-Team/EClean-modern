@@ -17,7 +17,7 @@ class ConfigLoader(
     fun readProfile(createIfMissing: Boolean = false, migrate: Boolean = true): ConfigProfile {
         if (migrate) migrateLegacy()
         if (createIfMissing) ensureCopied(ConfigFiles.PROFILE)
-        val profile = decode(ConfigFiles.PROFILE, ProfileConfig.serializer(), file(ConfigFiles.PROFILE).readText())
+        val profile = decode(ConfigFiles.PROFILE, ProfileConfig.serializer(), read(ConfigFiles.PROFILE))
         return ConfigProfile.fromId(profile.profile)
     }
 
@@ -28,7 +28,7 @@ class ConfigLoader(
     fun ensureDefaults(profile: ConfigProfile) {
         val entries = if (profile == ConfigProfile.NORMAL) listOf(ConfigFiles.NORMAL) else ConfigFiles.DEV_ENTRIES
         if (file(entries.first()).parentFile.exists()) {
-            entries.forEach { require(file(it).isFile) { "Missing configuration: ${it.diskName}; refusing to recreate safety settings" } }
+            entries.forEach { if (!file(it).isFile) missing(it) }
             return
         }
         when (profile) {
@@ -78,13 +78,23 @@ class ConfigLoader(
     )
 
     private fun <T> decode(spec: ConfigFiles, serializer: DeserializationStrategy<T>, text: String): T {
-        require(text.isNotBlank()) { "${spec.diskName}: empty configuration is not accepted" }
+        if (text.isBlank()) throw ConfigurationDiagnostic("diagnostic.error.empty_file", listOf("file" to spec.diskName),
+            "${spec.diskName}: empty configuration is not accepted")
         return try { yaml.decodeFromString(serializer, text) }
-        catch (error: Exception) { throw IllegalArgumentException("${spec.diskName}: ${error.message}", error) }
+        catch (error: Exception) { throw ConfigurationDiagnostic("diagnostic.error.yaml",
+            listOf("file" to spec.diskName, "reason" to (error.message ?: error.javaClass.simpleName)),
+            "${spec.diskName}: ${error.message}", error) }
     }
 
     private fun file(spec: ConfigFiles) = File(directory(), spec.diskName)
-    private fun read(spec: ConfigFiles) = file(spec).readText(Charsets.UTF_8)
+    private fun read(spec: ConfigFiles): String {
+        val target = file(spec)
+        if (!target.isFile) missing(spec)
+        return target.readText(Charsets.UTF_8)
+    }
+
+    private fun missing(spec: ConfigFiles): Nothing = throw ConfigurationDiagnostic("diagnostic.error.missing_file",
+        listOf("file" to spec.diskName), "Missing configuration: ${spec.diskName}; refusing to recreate safety settings")
 
     private fun ensureCopied(spec: ConfigFiles) {
         val target = file(spec)

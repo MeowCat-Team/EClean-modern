@@ -1,0 +1,317 @@
+prefix: <gray>[<green>EClean</green>]</gray>
+debug_prefix: <gray>[<gold>ECleanDebug</gold>]</gray>
+
+common.hover.view_distribution: <gray>클릭하여 청크별 엔티티 수 보기</gray>
+common.hover.view_world_status: <gray>클릭하여 이 월드의 통계 보기</gray>
+common.hover.view_chunk: <gray>클릭하여 이 청크의 엔티티 보기</gray>
+common.hover.tp: <gray>클릭하여 순간이동</gray>
+common.duration: "{hours}시간 {minutes}분 {seconds}초"
+common.complete: "완료"
+common.incomplete: "미완료"
+
+debug.console_enable: |-
+  <white>디버그 메시지를 일시적으로 <green>켰습니다</green>. 서버를 다시 시작하면 설정 파일의 값으로 돌아갑니다. 이 명령어를 다시 실행하면 <red>끌 수 있습니다</red>.</white>
+  <gray>계속 켜 두려면 현재 설정 프로필에서 global.debug 값을 true로 지정하세요.</gray>
+debug.console_disable: |-
+  <white>디버그 메시지를 일시적으로 <red>껐습니다</red>. 서버를 다시 시작하면 설정 파일의 값으로 돌아갑니다. 이 명령어를 다시 실행하면 <green>켤 수 있습니다</green>.</white>
+  <gray>계속 꺼 두려면 현재 설정 프로필에서 global.debug 값을 false로 지정하세요.</gray>
+debug.player_enable: <white>디버그 메시지를 <green>켰습니다</green>. 이 명령어를 다시 실행하면 <red>끌 수 있습니다</red>.</white>
+debug.player_disable: <white>디버그 메시지를 <red>껐습니다</red>. 이 명령어를 다시 실행하면 <green>켤 수 있습니다</green>.</white>
+debug.cleanup_batch: '일괄 정리 대상 월드: {worlds}'
+debug.cleanup_batch_preview: '일괄 정리 미리 보기 대상 월드: {worlds}'
+debug.trash_collected: '아이템 {count}스택을 쓰레기통에 수거했습니다.'
+debug.trash_cleared: '쓰레기통을 비우는 중입니다.'
+debug.item_despawned: '아이템 디스폰: {item} / 월드: {world}'
+debug.trash_recovery: '쓰레기통으로 아이템 회수: {item} / 월드: {world}'
+
+cleanup.countdown.60: "<gray><gold>1분</gold> 후에 정리를 시작합니다.</gray>"
+cleanup.countdown.30: "<gray><gold>30초</gold> 후에 정리를 시작합니다.</gray>"
+cleanup.countdown.10: "<gray><gold>10초</gold> 후에 정리를 시작합니다.</gray>"
+cleanup.countdown.0: "<yellow>정리 중...</yellow>"
+cleanup.finish.drop: '<white>떨어진 아이템 엔티티 <gold>{total}</gold>개 중 <gold>{cleaned}</gold>개를 제거했습니다.</white>'
+cleanup.finish.living: '<white>생명체 <gold>{total}</gold>개체 중 <gold>{cleaned}</gold>개체를 제거했습니다.</white>'
+cleanup.finish.chunk: '<white>밀집 엔티티 <gold>{cleaned}</gold>개를 제거했습니다.</white>'
+cleanup.finish.world: '<white>{world} 월드 정리 완료: 떨어진 아이템 엔티티 {drop}개, 생명체 {living}개체, 밀집 엔티티 {dense}개를 제거했습니다.</white>'
+cleanup.alert.entity: '<red>엔티티 수 경고: </red><white>{world} 월드의 {type} 수가 {count}개에 도달했습니다.</white>'
+cleanup.alert.dense: '<red>엔티티 밀집 청크 감지: </red><white>{chunk} 청크의 {entity} 수가 {count}개에 도달했습니다.</white>'
+cleanup.scope.worlds: "월드 {count}개"
+cleanup.summary.done: |-
+  <green>정리 완료</green> <dark_gray>·</dark_gray> <aqua>{scope}</aqua>
+    <gray>제거됨: 떨어진 아이템 엔티티 <gold>{drop}</gold>개 <dark_gray>·</dark_gray> 생명체 <gold>{living}</gold>개체 <dark_gray>·</dark_gray> 밀집 엔티티 <gold>{dense}</gold>개</gray>
+cleanup.summary.preview: |-
+  <aqua>정리 미리 보기</aqua> <dark_gray>·</dark_gray> <aqua>{scope}</aqua>
+    <gray>제거 예정: 떨어진 아이템 엔티티 <gold>{drop}</gold>개 <dark_gray>·</dark_gray> 생명체 <gold>{living}</gold>개체 <dark_gray>·</dark_gray> 밀집 엔티티 <gold>{dense}</gold>개</gray>
+    <gray>미리 보기만 실행했습니다. 엔티티는 제거되지 않았습니다.</gray>
+cleanup.summary.partial: |-
+    <yellow>작업을 모두 완료하지 못했습니다. 실패 <red>{failed}</red>건, 청크 검사 건너뜀 <gold>{skipped}</gold>건.</yellow>
+    <gray>자세한 내용은 <yellow>/eclean history</yellow> 명령어로 확인하세요.</gray>
+
+menu.dense.title: <gold>밀집 엔티티 감지</gold>
+menu.dense.item.name: <gold>{type}</gold>
+menu.dense.item.lore: |-
+  <white>수량: {amount}</white>
+  <white>청크: {chunk}</white>
+  <green>왼쪽 클릭으로 순간이동</green>
+  <yellow>오른쪽 클릭으로 정리 대상을 미리 보고 확인</yellow>
+menu.dense.prev.name: <gold>이전 페이지</gold>
+menu.dense.prev.lore: <white>클릭하여 이전 페이지로 이동</white>
+menu.dense.next.name: <gold>다음 페이지</gold>
+menu.dense.next.lore: <white>클릭하여 다음 페이지로 이동</white>
+menu.dense.temp.name: <gold>임시 순간이동</gold>
+menu.dense.temp.lore: |-
+  <white>순간이동에 성공하면 30초 뒤에 원래 위치로 돌아옵니다.</white>
+  <white>클릭하면 켜거나 끌 수 있습니다. 메뉴를 닫으면 꺼집니다.</white>
+  <white>현재 상태: {status}</white>
+menu.dense.temp.status.true: <green>켜짐</green>
+menu.dense.temp.status.false: <red>꺼짐</red>
+menu.dense.clean: "<white>{chunk} 청크의 {type} 정리: {count}개 제거, {failed}개 제거 실패.</white>"
+menu.dense.confirm.title: <gold>밀집 엔티티 정리 확인</gold>
+menu.dense.confirm.target: <gold>정리 범위</gold>
+menu.dense.confirm.lore: |-
+  <white>청크: {chunk}</white>
+  <white>엔티티 종류: {type} / 현재 수량: {total}</white>
+  <red>제거 예정: {selected}개</red>
+  <green>보호 대상이거나 수량 한도 이내여서 {retained}개를 유지합니다.</green>
+  <gray>이 월드의 밀집 정리 규칙을 적용합니다. 30초 안에 확인하세요.</gray>
+  <gray>미리 보기에 표시된 엔티티만 제거하며, 보호 규칙을 다시 확인합니다.</gray>
+menu.dense.confirm.accept: <red>왼쪽 클릭으로 정리 확정</red>
+menu.dense.confirm.cancel: <green>취소하고 돌아가기</green>
+menu.dense.nothing: <green>현재 규칙에 따라 제거할 엔티티가 없습니다.</green>
+menu.dense.unavailable: |-
+  <yellow>이 미리 보기는 더 이상 유효하지 않습니다. 다시 미리 보기를 실행하세요.</yellow>
+  <gray>설정이 변경되었거나, 미리 보기 시간이 지났거나, 정리 기능이 꺼졌거나, 청크가 언로드되었을 수 있습니다.</gray>
+
+menu.trashcan.title: <gold>공용 쓰레기통</gold>
+menu.trashcan.item.lore: |-
+  <white>총수량: {amount}개</white>
+  <green>왼쪽 클릭으로 1개 꺼내기</green>
+  <green>오른쪽 클릭으로 반 스택 꺼내기</green>
+  <green>Shift+왼쪽 클릭으로 한 스택 꺼내기</green>
+menu.trashcan.item.expire: '<gray>남은 시간: {expire}</gray>'
+menu.trashcan.prev.name: <gold>이전 페이지</gold>
+menu.trashcan.prev.lore: <white>클릭하여 이전 페이지로 이동</white>
+menu.trashcan.next.name: <gold>다음 페이지</gold>
+menu.trashcan.next.lore: <white>클릭하여 다음 페이지로 이동</white>
+menu.trashcan.category.name: <gold>분류</gold>
+menu.trashcan.category.all: <white>전체</white>
+menu.trashcan.category.block: <white>블록</white>
+menu.trashcan.category.equipment: <white>장비</white>
+menu.trashcan.category.food: <white>음식</white>
+menu.trashcan.category.tool: <white>도구</white>
+menu.trashcan.category.misc: <white>기타</white>
+menu.trashcan.category.lore: |-
+  <gray>현재 분류: {category}</gray>
+
+  <yellow>클릭하여 분류 변경</yellow>
+
+  <gray>모든 플레이어가 이 쓰레기통의 아이템을 공유합니다.</gray>
+  <gray>남은 시간이 지나면 해당 아이템이 사라지며, 서버를 다시 시작하면 쓰레기통이 비워집니다.</gray>
+menu.trashcan.sort.name: <gold>정렬</gold>
+menu.trashcan.sort.count_desc: <white>수량이 많은 순</white>
+menu.trashcan.sort.name_asc: <white>아이템 ID 순</white>
+menu.trashcan.sort.time_asc: <white>남은 시간이 짧은 순</white>
+menu.trashcan.sort.lore: |-
+  <gray>현재 정렬: {sort}</gray>
+
+  <yellow>클릭하여 정렬 방식 변경</yellow>
+
+  <gray>아래 보관함의 아이템을 클릭하면 쓰레기통에 넣을 수 있습니다.</gray>
+  <white>왼쪽 클릭: 1개 / 오른쪽 클릭: 반 스택 / Shift+왼쪽 클릭: 한 스택</white>
+menu.trashcan.search.name: <gold>검색</gold>
+menu.trashcan.search.dialog.lore: |-
+  <gray>아이템 이름이나 ID로 검색합니다.</gray>
+  <yellow>클릭하여 나에게만 보이는 검색 창 열기</yellow>
+menu.trashcan.search.dialog.active: |-
+  <white>현재 검색어: {query}</white>
+  <gray>왼쪽 클릭으로 지우기 · 오른쪽 클릭으로 수정</gray>
+menu.trashcan.search.dialog.title: <gold>쓰레기통 · 아이템 검색</gold>
+menu.trashcan.search.dialog.hint: <gray>현재 마인크래프트 언어의 아이템 이름이나 minecraft:diamond 같은 ID를 입력하세요.</gray>
+menu.trashcan.search.dialog.query: 아이템 이름 또는 ID
+menu.trashcan.search.dialog.submit: 검색
+menu.trashcan.search.dialog.cancel: 쓰레기통으로 돌아가기
+menu.trashcan.search.dialog.retry: 검색어 수정
+menu.trashcan.search.dialog.matches: <white>일치하는 아이템 종류가 여러 개입니다. 아래에서 하나를 선택하세요.</white>
+menu.trashcan.search.dialog.suggestions: <yellow>일치하는 항목이 없습니다. 아래 아이템 중 하나를 찾으셨나요?</yellow>
+menu.trashcan.search.dialog.not_found: <gray>쓰레기통에 일치하는 아이템이 없습니다. 다른 이름이나 ID를 입력해 보세요.</gray>
+menu.trashcan.search.dialog.empty: <gray>검색할 아이템 이름이나 ID를 입력하세요.</gray>
+menu.trashcan.search.dialog.limited: <gray>검색 결과의 일부만 표시합니다. 찾는 아이템의 이름을 더 구체적으로 입력해 보세요.</gray>
+menu.trashcan.deposit_failed: <red>아이템을 쓰레기통에 넣지 못했습니다. 잠시 뒤 다시 시도하세요.</red>
+menu.trashcan.empty.name: <gray>표시할 아이템 없음</gray>
+menu.trashcan.empty.lore: |-
+  <gray>쓰레기통이 비어 있거나, 검색 조건과 일치하는 아이템이 없습니다.</gray>
+  <gray>다른 분류를 선택하거나 검색어를 지워 보세요.</gray>
+  <yellow>아래 보관함의 아이템을 클릭하여 쓰레기통에 넣을 수 있습니다.</yellow>
+
+menu.page.position: "<gray>페이지 <white>{page}</white> / <white>{pages}</white></gray>"
+menu.page.first: <gray>첫 페이지입니다.</gray>
+menu.page.last: <gray>마지막 페이지입니다.</gray>
+menu.stats.title: <gold>엔티티 통계 - {world}</gold>
+menu.stats.item.name: <gold>{type}</gold>
+menu.stats.item.lore: |-
+  <white>월드: {world}</white>
+  <white>수량: {count}</white>
+  <gray>클릭하여 청크별 엔티티 수 보기</gray>
+menu.stats.item.lore_blocked: |-
+  <white>월드: {world}</white>
+  <white>수량: {count}</white>
+  <gray>엔티티 분포를 볼 권한이 없습니다.</gray>
+
+command.no_permission: <red>이 명령어를 사용할 권한이 없습니다.</red>
+command.player_only: <red>이 명령어는 플레이어만 사용할 수 있습니다.</red>
+command.invalid.number: '<red>{number} 값은 올바른 숫자가 아닙니다.</red>'
+command.invalid.entity_type: <red><yellow>{type}</yellow> 값은 올바른 엔티티 종류가 아닙니다.</red>
+command.invalid.world: <red><yellow>{world}</yellow> 월드가 존재하지 않습니다.</red>
+command.reload_done: <green>설정과 언어 파일을 다시 불러왔습니다.</green>
+command.reload_failed: '<red>설정을 불러오지 못해 이전 설정을 그대로 사용합니다. 원인: {reason}</red>'
+command.stats_collect_failed: <red>월드 통계를 수집하지 못했습니다. 잠시 뒤 다시 시도하세요.</red>
+
+command.trash_disable: <yellow>쓰레기통 기능이 꺼져 있습니다.</yellow>
+command.trash_open: <green>쓰레기통을 열었습니다.</green>
+command.trash_clean_done: <green>쓰레기통을 비웠습니다.</green>
+command.trash_stats_empty: <gray>쓰레기통이 비어 있습니다.</gray>
+command.trash_stats_header: <aqua>쓰레기통 아이템 통계 ({count}종)</aqua>
+command.trash_stats_line: '<white>{item} × {amount}</white> <gray>남은 시간: {expire}</gray>'
+command.trash_never_expire: "시간제한 없음. 서버를 다시 시작하면 제거됩니다."
+command.trash_preview: "<white>쓰레기통에 아이템이 {count}개 있습니다. 미리 보기만 실행했으며 쓰레기통을 비우지는 않았습니다.</white>"
+command.trash_cleared: "<white>쓰레기통을 비웠습니다. 아이템 {count}개를 제거했습니다.</white>"
+
+command.clean_done: <yellow>정리를 완료했습니다. 월드별 상세 결과는 /eclean history 명령어로 확인하세요.</yellow>
+command.clean_dry_done: <green>미리 보기를 완료했습니다. 엔티티는 제거되지 않았습니다.</green>
+command.clean_dry_living: '<green>미리 보기: 월드 {worlds}개에서 생명체를 <gold>{total}</gold>개체 발견했으며, 그중 <gold>{cleaned}</gold>개체가 제거 대상입니다.</green>'
+command.clean_dry_drop: '<green>미리 보기: 월드 {worlds}개에서 떨어진 아이템 엔티티를 <gold>{total}</gold>개 발견했으며, 그중 <gold>{cleaned}</gold>개가 제거 대상입니다.</green>'
+command.clean_dry_chunk: '<green>미리 보기: 밀집 구역 {regions}곳에서 엔티티 <gold>{cleaned}</gold>개가 제거 대상입니다.</green>'
+command.clean_world_result: '<green>집계한 엔티티 {total}개 중 {cleaned}개를 제거했습니다.</green>'
+command.clean_world_chunk_result: '<green>밀집 엔티티 {cleaned}개를 제거했습니다.</green>'
+command.clean_result: |-
+  <green>정리 결과</green> <dark_gray>·</dark_gray> <gray>엔티티 <gold>{cleaned}</gold>개 제거</gray>
+  <gray>제거 실패: <red>{failed}</red>건 / 청크 검사 건너뜀: <yellow>{skipped}</yellow>건 / 상태: {status}</gray>
+command.clean_preview_result: |-
+  <aqua>정리 미리 보기</aqua> <dark_gray>·</dark_gray> <gray>엔티티 <gold>{cleaned}</gold>개 제거 예정</gray>
+  <gray>실패: <red>{failed}</red>건 / 청크 검사 건너뜀: <yellow>{skipped}</yellow>건 / 상태: {status}</gray>
+  <gray>미리 보기만 실행했습니다. 엔티티는 제거되지 않았습니다.</gray>
+
+command.status.header: <gold>서버 전체 통계</gold>
+command.status.world: '<white><gold>{world}</gold> 월드: 엔티티 {entities}개, 로드된 청크 {chunks}개(강제 로드 {force}개 포함).</white>'
+command.status.total: '<white>서버에 엔티티가 총 <gold>{total}</gold>개 있습니다.</white>'
+command.history_empty: <gray>아직 정리 기록이 없습니다.</gray>
+command.history_header: |-
+  <gold>최근 정리 기록</gold>
+  <gray>정리 결과는 월드와 모듈별로 기록됩니다. 떨어진 아이템은 엔티티 수로, 쓰레기통은 아이템 개수로 집계됩니다.</gray>
+command.history_line: |-
+  <white>{time} [{source}/{kind}] 실행자: {actor} / 월드: {world} / 범위: {scope} / 설정 리비전: {revision} / 소요 시간: {duration}ms / 상태: {status}</white>
+  <gray>제거: 떨어진 아이템 엔티티 {drop}개, 생명체 {living}개체, 밀집 엔티티 {chunk}개, 쓰레기통 아이템 {trash}개 / 제거 실패: {failed}건 / 청크 검사 건너뜀: {skipped}건.</gray>
+command.history.source.internal: 내부 실행
+command.history.source.command: 명령어
+command.history.source.scheduled: 예약 실행
+command.history.source.menu: 메뉴
+command.history.kind.all: 모든 모듈
+command.history.kind.drop: 떨어진 아이템
+command.history.kind.living: 생명체
+command.history.kind.density: 밀집 엔티티
+command.history.kind.trash: 쓰레기통
+command.history.unspecified: 지정하지 않음
+command.top_header: <gold>수량 순위 ({type})</gold>
+command.top.type.entity: 엔티티 종류
+command.top.type.chunk: 청크
+command.top_entity: '<white>{rank}. {type}: 엔티티 {count}개</white>'
+command.top_chunk: '<white>{rank}. {world} 월드, 좌표 X: {x} Z: {z}, 엔티티 {count}개</white>'
+command.players_header: <gold>{world}</gold>:{lines}
+command.player_location: '  <aqua>{player}</aqua><white>: X: {x} Y: {y} Z: {z}</white>'
+
+command.teleport.done: <green>순간이동했습니다.</green>
+command.teleport.temp: <green>순간이동했습니다. 30초 뒤에 이전 위치로 돌아갑니다.</green>
+command.teleport.cover: <green>순간이동했습니다. 30초 뒤에 처음 임시 순간이동을 하기 전의 위치로 돌아갑니다.</green>
+command.teleport.back: <green>이전 위치로 돌아왔습니다.</green>
+command.teleport.failed: <red>순간이동에 실패했습니다. 목적지와 서버의 순간이동 제한을 확인하세요.</red>
+command.teleport.return_failed: <red>원래 위치로 돌아가지 못했습니다. 위치는 저장되었으므로 서버가 다시 시작되기 전에 재접속하면 복귀를 다시 시도합니다.</red>
+command.teleport.busy: <yellow>순간이동 중입니다. 잠시 뒤 다시 시도하세요.</yellow>
+
+command.stats.spacing: <gray>, </gray>
+command.stats.content: '<white>{type}: 엔티티 {count}개</white>'
+command.stats.empty: <gray>조건에 맞는 통계가 없습니다.</gray>
+command.stats.world: |-
+  <white><green>{world}</green> 월드에 청크 {count}개가 로드되어 있습니다(강제 로드 {force}개 포함).</white>
+  <aqua>엔티티 통계:</aqua>
+  {entity}
+command.stats.entity: |-
+  <white><yellow>{type}</yellow>의 청크별 분포:</white>
+  {entity}
+command.stats.entity_locations: |-
+  <white>이 청크의 <yellow>{type}</yellow> 위치:</white>
+  {entity}
+command.stats.entity_location: '<white>{type} 위치 — X: {x}, Y: {y}, Z: {z}</white>'
+
+command.usage.debug: <green>/eclean debug</green> <white>디버그 메시지 켜기 또는 끄기</white>
+command.usage.reload: <green>/eclean reload</green> <white>설정과 언어 파일 다시 불러오기</white>
+command.usage.trash: |-
+  <green>/eclean trash [open]</green> <white>공용 쓰레기통 열기</white>
+  <green>/eclean trash stats</green> <white>아이템 수량과 남은 시간 보기</white>
+command.usage.players: <green>/eclean players</green> <white>접속 중인 플레이어와 위치 보기</white>
+command.usage.show: <green>/eclean show</green> <white>밀집 엔티티 감지 메뉴 열기</white>
+command.usage.stats: |-
+  <green>/eclean stats [world]</green> <white>현재 월드 또는 지정한 월드의 엔티티 및 청크 통계 보기</white>
+  <green>/eclean stats gui [world]</green> <white>통계 메뉴 열기. 다른 월드를 보려면 stats.world 권한이 필요합니다.</white>
+command.usage.entity: |-
+  <green>/eclean entity [type] [world] [min-count]</green> <white>청크별 엔티티 수 보기. min-count(기본값 0)를 초과하는 청크만 표시합니다.</white>
+  <green>/eclean entity [type] [world] [chunk-x] [chunk-z]</green> <white>지정한 청크의 엔티티 좌표 보기</white>
+command.usage.clean: |-
+  <green>/eclean clean [all|entity|drop|chunk] [world] [--preview]</green> <white>즉시 정리합니다. --preview를 붙이면 엔티티를 제거하지 않고 결과를 미리 봅니다.</white>
+  <gray>--preview는 clean 뒤 어디에나 넣을 수 있습니다.</gray>
+  <green>/eclean clean trash [--preview]</green> <white>공용 쓰레기통을 비웁니다. --preview를 붙이면 비우지 않고 아이템 수만 확인합니다.</white>
+command.usage.status: |-
+  <green>/eclean status all</green> <white>서버 전체 통계 보기</white>
+  <green>/eclean status <world></green> <white>지정한 월드의 통계 보기</white>
+command.usage.history: <green>/eclean history [amount]</green> <white>최근 정리 기록 보기</white>
+command.usage.top: |-
+  <green>/eclean top entity|chunk [amount] [world]</green> <white>엔티티 또는 청크의 수량 순위를 표시합니다. 기본값은 서버 전체 상위 10개입니다.</white>
+  <gray>표시할 개수는 1–100입니다. 월드를 지정할 때는 개수를 먼저 입력하세요. 예: /eclean top entity 10 world.</gray>
+command.usage.teleport: '<green>/eclean tp <world> <x> <y> <z></green> <white>지정한 월드의 좌표로 순간이동</white>'
+command.usage.config: |-
+  <green>/eclean config show</green> <white>현재 설정 프로필과 파일 경로 보기</white>
+  <green>/eclean config validate</green> <white>설정과 언어 파일에 오류가 있는지 확인</white>
+  <green>/eclean config diff</green> <white>아직 적용되지 않은 파일 변경 사항 보기</white>
+  <green>/eclean config effective [world]</green> <white>현재 적용된 규칙과 출처 보기</white>
+  <green>/eclean config profile normal|dev</green> <white>설정 프로필을 전환하고 즉시 다시 불러오기</white>
+
+command.config.show: <gold>EClean 설정 프로필</gold>
+command.config.current: '<white>현재 프로필: <yellow>{profile}</yellow></white>'
+command.config.normal_path: '<white>normal 설정 파일: <gray>{path}</gray></white>'
+command.config.dev_path: '<white>dev 설정 폴더: <gray>{path}</gray></white>'
+command.config.switched: <green><yellow>{profile}</yellow> 설정 프로필로 전환하고 다시 불러왔습니다.</green>
+command.config.already: <yellow>이미 {profile} 설정 프로필을 사용 중입니다.</yellow>
+command.config.invalid_profile: '<red>올바르지 않은 설정 프로필: {value}. normal 또는 dev를 선택하세요.</red>'
+command.config.valid: "<green>{profile} 프로필의 설정과 언어 파일이 검사를 통과했습니다. 검사만 수행했으며 변경 사항은 적용되지 않았습니다.</green>"
+command.config.invalid: "<red>설정 검사에 실패했습니다: {reason}. 현재 설정은 변경되지 않았습니다.</red>"
+command.config.diff: "<yellow>설정 파일과 현재 적용된 설정의 차이: {changes}. 아래 변경 사항은 아직 적용되지 않았습니다.</yellow>"
+command.config.diff_none: <green>설정 파일이 현재 적용된 설정과 일치합니다.</green>
+command.config.diff_section: "<gold>{section}: -는 현재 설정, +는 파일의 변경 사항입니다. 다시 불러오기에 성공하면 적용됩니다.</gold>"
+command.config.effective: "<gold>현재 적용된 설정: 프로필 {profile}, 리비전 {revision}, 월드 {world}(*는 기본 규칙을 뜻합니다).</gold>"
+command.config.source: "<gray>{field}의 설정 출처: {source}</gray>"
+command.config.source.enabled: '<gray>{field}: 모듈이 켜져 있고, 월드가 disabledWorlds에 해당하지 않으며, {override} 값이 false가 아니어야 합니다.</gray>'
+command.config.source.update: '<gray>{field}: advanced.update.enabled와 이전 버전의 global.updateCheck 설정이 모두 true여야 합니다.</gray>'
+command.config.source.type_rules: '<gray>{field}: typeRules[type]이 maxDistance보다 우선하며, 보호되는 종류는 그대로 유지됩니다.</gray>'
+command.config.line: "<white>{line}</white>"
+command.config.semantics: |-
+  <gray>normal과 dev는 서로 독립된 프로필입니다. 전환해도 다른 프로필의 설정을 이어받지 않습니다.</gray>
+  <gray>mode는 기존 blacklistMode보다 우선합니다. remove-matching은 일치하는 엔티티를 제거하고, keep-matching은 일치하는 엔티티를 유지합니다.</gray>
+  <gray>밀집 엔티티 보호 규칙은 별도로 설정합니다. 수량 한도는 설정에 나열된 순서대로 적용됩니다.</gray>
+  <gray>수량 경고는 엔티티 종류별로 따로 판단합니다.</gray>
+
+update.available: "<yellow>새 버전이 있습니다: {latest}. 현재 버전: {current}. 다운로드: {url}</yellow>"
+update.failed: "<yellow>업데이트 확인에 실패했습니다: {reason}. 다음 확인 때 자동으로 다시 시도합니다.</yellow>"
+update.rate_limited: "GitHub API 요청 한도에 도달했습니다."
+system.started: EClean Modern이 활성화되었습니다.
+system.stopped: EClean Modern이 비활성화되었습니다.
+system.config_rejected: 설정을 불러오지 못했습니다. 정리와 아이템 회수 기능이 일시 중지됩니다. 파일을 수정하고 /eclean reload 명령어를 실행하세요.
+
+diagnostic.error.range: '{field} 값은 {min} 이상 {max} 이하여야 합니다.'
+diagnostic.error.nonnegative: '{field} 값은 음수일 수 없습니다.'
+diagnostic.error.distance: '{field} 값은 0 이상인 유한한 거리여야 합니다.'
+diagnostic.error.locale: '{field}에는 파일 경로 대신 언어 코드를 입력해야 합니다.'
+diagnostic.error.cron: 'cleanup.cron의 Quartz 표현식이 올바르지 않습니다: {reason}'
+diagnostic.error.cron_conflict: 'perWorld.intervalSeconds와 cleanup.cron은 함께 사용할 수 없습니다.'
+diagnostic.error.blank_world: 'perWorld.worlds에 이름이 비어 있는 월드 항목이 있습니다.'
+diagnostic.error.menu_color: 'advanced.menu의 각 색상은 MiniMessage 색상 태그 하나로 지정해야 합니다.'
+diagnostic.error.missing_file: '필수 파일이 없습니다: {file}.'
+diagnostic.error.empty_file: '{file} 파일이 비어 있습니다.'
+diagnostic.error.yaml: '{file} 파일의 YAML을 읽지 못했습니다: {reason}'

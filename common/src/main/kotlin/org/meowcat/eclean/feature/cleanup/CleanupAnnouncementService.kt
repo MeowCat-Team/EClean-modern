@@ -14,19 +14,24 @@ import org.meowcat.eclean.util.miniMessage
 class CleanupAnnouncementService(
     private val messageSender: MessageSender,
     private val serverInfo: ServerInfo,
-    private val prefixProvider: () -> String,
-    private val countdownMessageProvider: (Long) -> String?,
+    private val prefixProvider: (String?) -> String,
+    private val countdownMessageProvider: (String?, Long) -> String?,
     private val shouldBroadcastWhenNoPlayers: () -> Boolean,
+    private val countdownAvailable: (Long) -> Boolean = { true },
 ) {
     fun announceCountdown(remainingSeconds: Long) {
-        val message = countdownMessageProvider(remainingSeconds) ?: return
-        if (!serverInfo.hasOnlinePlayers && !shouldBroadcastWhenNoPlayers()) return
-        messageSender.broadcast(miniMessage.deserialize("${prefixProvider()} $message"))
+        if (countdownAvailable(remainingSeconds)) {
+            broadcast { locale -> countdownMessageProvider(locale, remainingSeconds) }
+        }
     }
 
-    fun announceFinish(message: String) {
-        if (message.isBlank()) return
+    fun announceFinish(render: (String?) -> String?) = broadcast(render)
+
+    private fun broadcast(render: (String?) -> String?) {
         if (!serverInfo.hasOnlinePlayers && !shouldBroadcastWhenNoPlayers()) return
-        messageSender.broadcast(miniMessage.deserialize("${prefixProvider()} $message"))
+        messageSender.broadcastLocalized { locale ->
+            val message = render(locale)?.takeUnless(String::isBlank) ?: return@broadcastLocalized null
+            miniMessage.deserialize("${prefixProvider(locale)} $message")
+        }
     }
 }

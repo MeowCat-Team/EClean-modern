@@ -15,7 +15,9 @@ import org.meowcat.eclean.ui.UiMenu
 import org.meowcat.eclean.ui.buildItemStack
 import org.meowcat.eclean.ui.menuSpacer
 
-class DenseMenu(data: MutableList<EntityInfo>) : UiMenu(PL, MLang["menu.dense.title"], 6, true) {
+class DenseMenu(data: MutableList<EntityInfo>, internal val locale: String? = null) :
+    UiMenu(PL, MLang.getFor(locale, "menu.dense.title"), 6, true) {
+    private val text = MLang.forLocale(locale)
     val zone = DenseZone(this, data)
     var temp = false
 
@@ -28,8 +30,9 @@ class DenseMenu(data: MutableList<EntityInfo>) : UiMenu(PL, MLang["menu.dense.ti
         totalPages = { zone.pager.totalPages },
         pageAction = { zone.prevPage() },
         refresh = { updateIcon() },
-        name = MLang["menu.dense.prev.name"],
-        lore = MLang["menu.dense.prev.lore"].lines(),
+        name = text["menu.dense.prev.name"],
+        lore = text["menu.dense.prev.lore"].lines(),
+        text = text,
     )
     private val next = PageButton(
         isNext = true,
@@ -38,8 +41,9 @@ class DenseMenu(data: MutableList<EntityInfo>) : UiMenu(PL, MLang["menu.dense.ti
         totalPages = { zone.pager.totalPages },
         pageAction = { zone.nextPage() },
         refresh = { updateIcon() },
-        name = MLang["menu.dense.next.name"],
-        lore = MLang["menu.dense.next.lore"].lines(),
+        name = text["menu.dense.next.name"],
+        lore = text["menu.dense.next.lore"].lines(),
+        text = text,
     )
 
     init {
@@ -84,8 +88,8 @@ class DenseMenu(data: MutableList<EntityInfo>) : UiMenu(PL, MLang["menu.dense.ti
     private fun createTempItem() = buildItemStack(
         Material.PAPER,
         1,
-        MLang["menu.dense.temp.name"],
-        MLang["menu.dense.temp.lore", "status" to org.meowcat.eclean.util.RichText(MLang["menu.dense.temp.status.$temp"])].lines(),
+        text["menu.dense.temp.name"],
+        text["menu.dense.temp.lore", "status" to org.meowcat.eclean.util.RichText(text["menu.dense.temp.status.$temp"])].lines(),
     ) {
         if (temp) {
             addEnchant(Enchantment.UNBREAKING, 1, true)

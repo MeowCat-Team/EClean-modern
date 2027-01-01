@@ -2,6 +2,7 @@ package org.meowcat.eclean.feature.cleanup
 
 import org.meowcat.eclean.PL
 import org.meowcat.eclean.app.MessageService
+import org.meowcat.eclean.command.PaperMessageProvider
 import org.meowcat.eclean.config.Config
 import org.meowcat.eclean.feature.cleanup.chunk.ChunkAlertService
 import org.meowcat.eclean.feature.cleanup.chunk.ChunkDensityResult
@@ -11,16 +12,17 @@ import org.meowcat.eclean.feature.cleanup.living.LivingCleanupResult
 import org.meowcat.eclean.lang.MLang
 import org.meowcat.eclean.service.StatusSnapshotService
 
-fun cleanupSummaryMessage(result: CleanupSummary, worlds: List<String>, dryRun: Boolean = false): String =
-    formatCleanupSummary(result, worlds, dryRun) { key, args -> MLang.get(key, *args.toTypedArray()) }
+fun cleanupSummaryMessage(result: CleanupSummary, worlds: List<String>, dryRun: Boolean = false, locale: String? = null): String =
+    formatCleanupSummary(result, worlds, dryRun) { key, args -> MLang.getFor(locale, key, *args.toTypedArray()) }
 
 private val chunkAlertService by lazy {
     ChunkAlertService(
         messageSender = PL.services.commonPlatform.messageSender,
         serverInfo = PL.services.commonPlatform.serverInfo,
         permissionService = PL.services.commonPlatform.permissionService,
-        prefixProvider = { MLang["prefix"] },
-        alertFormatProvider = { MLang.getOrNull("cleanup.alert.dense") },
+        prefixProvider = { locale -> MLang.getFor(locale, "prefix") },
+        alertFormatProvider = { locale -> MLang.getOrNullFor(locale, "cleanup.alert.dense") },
+        entityName = PaperMessageProvider(null)::entityName,
     )
 }
 
@@ -28,7 +30,7 @@ private val chunkAlertService by lazy {
 class CleanupCoordinator(
     private val messages: MessageService,
     snapshots: StatusSnapshotService,
-    announce: (String) -> Unit = { PL.services.cleanupAnnouncementService.announceFinish(it) },
+    announce: ((String?) -> String) -> Unit = { PL.services.cleanupAnnouncementService.announceFinish(it) },
 ) {
     private val delegate = CleanupBatchCoordinator(
         worldNames = { PL.services.cleanupEnvironment.worldAccess.worldNames() },
@@ -43,9 +45,9 @@ class CleanupCoordinator(
         },
         snapshots = snapshots,
         resetTimer = { PL.services.cleanupTickService.reset() },
-        announce = { summary, worlds -> announce(cleanupSummaryMessage(summary, worlds)) },
+        announce = { summary, worlds -> announce { locale -> cleanupSummaryMessage(summary, worlds, locale = locale) } },
         alertDense = { entries -> chunkAlertService.alert(entries) },
-        debug = { messages.debug { it } },
+        debug = { key, args -> messages.debug(key, *args.toTypedArray()) },
     )
 
     fun stop() = delegate.stop()

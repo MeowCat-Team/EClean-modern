@@ -1,53 +1,49 @@
 package org.meowcat.eclean.app
 
-import net.kyori.adventure.audience.Audience
+import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
 import org.meowcat.eclean.command.PermissionNode
 import org.meowcat.eclean.command.hasPermission
+import org.meowcat.eclean.common.api.CommonCommandSender
 import org.meowcat.eclean.lang.MLang
+import org.meowcat.eclean.platform.captureLocale
+import org.meowcat.eclean.platform.onOwnerThread
 import org.meowcat.eclean.util.miniMessage
+import java.util.UUID
 import java.util.logging.Level
 
 class MessageService {
-    val debuggers = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val debuggers = java.util.concurrent.ConcurrentHashMap.newKeySet<UUID>()
 
     private val miniMessageTagRegex = Regex("<[^>]+>")
-    private var lastDebugText: String? = null
+    private data class DebugMessage(val key: String, val args: List<Pair<String, Any?>>)
+    private var lastDebugMessage: DebugMessage? = null
     private var lastDebugTime: Long = 0
     private var suppressedDebugCount: Int = 0
 
-    val debugPrefix: String get() = MLang["debug_prefix"]
-    val prefix: String get() = MLang["prefix"]
-
-    fun send(sender: CommandSender, message: String) {
-        val full = "$prefix $message"
-        try {
-            val component = miniMessage.deserialize(full)
-            (sender as? Audience)?.sendMessage(component) ?: sender.sendMessage(stripMiniMessage(full))
-        } catch (_: Exception) {
-            sender.sendMessage(stripMiniMessage(full))
+    fun sendKey(sender: CommandSender, key: String, vararg args: Pair<String, Any?>) {
+        if (sender is Player) sender.onOwnerThread {
+            if (sender.isOnline) sender.sendMessage(render(sender.captureLocale(), key, args))
+        } else {
+            sender.sendMessage(render(null, key, args))
         }
     }
 
-    fun broadcast(message: String) {
-        val full = "$prefix $message"
-        try {
-            val component = miniMessage.deserialize(full)
-            Bukkit.getServer().sendMessage(component)
-        } catch (_: Exception) {
-            Bukkit.getServer().broadcast(miniMessage.deserialize(stripMiniMessage(full)))
-        }
+    /** A command wrapper carries the locale that was captured on its owner thread. */
+    fun sendKey(sender: CommonCommandSender, key: String, vararg args: Pair<String, Any?>) =
+        sender.sendMessage(render(sender.locale, key, args))
+
+    private fun render(locale: String?, key: String, args: Array<out Pair<String, Any?>>): Component {
+        val text = MLang.forLocale(locale)
+        val full = "${text["prefix"]} ${text.get(key, *args)}"
+        return try { miniMessage.deserialize(full) } catch (_: Exception) { Component.text(stripMiniMessage(full)) }
     }
 
-    fun debug(msg: () -> String) {
-        if (!hasDebuggers && !plugin.debug) return
-        emitDebug(msg())
-    }
-
-    fun buildDebug(block: StringBuilder.() -> Unit) {
-        if (!hasDebuggers && !plugin.debug) return
-        emitDebug(buildString(block))
+    fun debug(key: String, vararg args: Pair<String, Any?>) {
+        if (debuggers.isEmpty() && !plugin.debug) return
+        emitDebug(DebugMessage(key, args.toList()))
     }
 
     fun info(message: String) {
@@ -59,39 +55,36 @@ class MessageService {
         else plugin.logger.log(Level.WARNING, message, throwable)
     }
 
-    private val hasDebuggers: Boolean
-        get() = debuggers.isNotEmpty()
-
     fun toggleDebugger(playerId: String): Boolean {
-        return if (playerId in debuggers) {
-            debuggers.remove(playerId)
-            false
-        } else {
-            debuggers.add(playerId)
-            true
-        }
+        val id = runCatching { UUID.fromString(playerId) }.getOrNull() ?: return false
+        return if (debuggers.add(id)) true else { debuggers.remove(id); false }
     }
 
-    @Synchronized private fun emitDebug(text: String) {
+    @Synchronized private fun emitDebug(message: DebugMessage) {
         val now = System.currentTimeMillis()
         val cooldown = org.meowcat.eclean.config.Config.current.global.debugCooldownMillis
-        if (text == lastDebugText && now - lastDebugTime < cooldown) {
+        if (message == lastDebugMessage && now - lastDebugTime < cooldown) {
             suppressedDebugCount++
             return
         }
-        val display = if (suppressedDebugCount > 0) "$text (x${suppressedDebugCount + 1})" else text
-        if (plugin.debug) {
-            plugin.logger.info(stripMiniMessage("$debugPrefix $display"))
+        val suffix = if (suppressedDebugCount > 0) " (x${suppressedDebugCount + 1})" else ""
+        fun display(locale: String?): String {
+            val text = MLang.forLocale(locale)
+            return "${text["debug_prefix"]} ${text.get(message.key, *message.args.toTypedArray())}$suffix"
         }
-        debuggers.forEach { name ->
-            val player = Bukkit.getPlayer(name)
-            if (player == null) debuggers.remove(name)
-            else org.meowcat.eclean.platform.Schedulers.runForEntity(player) {
-                if (player.hasPermission(PermissionNode.DEBUG)) player.sendMessage("$debugPrefix $display")
-                else debuggers.remove(name)
+        if (plugin.debug) {
+            plugin.logger.info(stripMiniMessage(display(null)))
+        }
+        debuggers.forEach { id ->
+            val player = Bukkit.getPlayer(id)
+            if (player == null) debuggers.remove(id)
+            else player.onOwnerThread {
+                if (player.isOnline && player.hasPermission(PermissionNode.DEBUG)) {
+                    player.sendMessage(miniMessage.deserialize(display(player.captureLocale())))
+                } else debuggers.remove(id)
             }
         }
-        lastDebugText = text
+        lastDebugMessage = message
         lastDebugTime = now
         suppressedDebugCount = 0
     }

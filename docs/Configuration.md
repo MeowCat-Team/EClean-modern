@@ -57,7 +57,13 @@ Use `advanced.update.enabled` to control update checks; legacy `global.updateChe
 
 ## Language and appearance
 
-Plugin messages and formatted durations use `global.language`: choose `en_us` for English or `zh_cn` for Simplified Chinese. Preserve the original placeholders when editing translations. Missing translations or incompatible placeholders fall back to the bundled text and produce a log message. Entity names use Minecraft translations together with exact IDs. Trash-can search matches vanilla names from the player's own Minecraft language, English names, and item IDs. Use the ID if a resource pack or mod supplies a client-only name that the server cannot index.
+On Paper/Folia, Fabric, and NeoForge, EClean uses each player's **Minecraft → Options → Language** setting for command replies, menus, cleanup announcements, and alerts. No client mod is required. Reopen existing menus after changing language. The console, non-player command sources, and players without a matching translation use `global.language` (default `zh_cn`).
+
+Bundled locales: Simplified Chinese `zh_cn`, Traditional Chinese `zh_tw`, English `en_us`, Japanese `ja_jp`, Korean `ko_kr`, German `de_de`, French `fr_fr`, Spanish `es_es`, Brazilian Portuguese `pt_br`, and Russian `ru_ru`. Other regions use the corresponding translation when available; for example, `zh_hk` uses Traditional Chinese, `es_mx` uses Spanish, and `en_gb` uses English.
+
+To customize messages or add a locale, create or edit `lang/<locale>.yml` in the server's EClean data directory (for example, `lang/fr_ca.yml`). Preserve placeholders such as `{world}` and MiniMessage formatting, then run `/eclean reload`. Missing entries or incompatible placeholders fall back to a bundled or server translation; invalid optional locale files are logged and skipped. Existing translation files are not overwritten.
+
+Entity and item names use Minecraft translations. Registry IDs and configuration keys are unchanged. Trash-can search accepts client-language vanilla names, English names, and item IDs. Use the ID for a client-only resource-pack or mod name the server cannot index.
 
 Menu colors replace the default gold (titles), gray (descriptions), and yellow (action hints). They do not modify the original item's metadata.
 

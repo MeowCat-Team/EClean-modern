@@ -102,7 +102,11 @@ class ModCompletionSender(
     override fun sendMessage(component: Component) = Unit
 }
 
-class ModPlayer(val native: ServerPlayer, private val permissions: ModPermissionService) : CommonPlayer {
+class ModPlayer(
+    val native: ServerPlayer,
+    private val permissions: ModPermissionService,
+    override val locale: String? = null,
+) : CommonPlayer {
     override val name: String get() = native.name.string
     override val uniqueId: String get() = native.uuid.toString()
     override val worldName: String get() = ModWorldAccess.worldName(native.level())
@@ -113,6 +117,18 @@ class ModPlayer(val native: ServerPlayer, private val permissions: ModPermission
             native.sendSystemMessage(ModText.native(component, native.level().server))
         }
     }
+
+    companion object {
+        /** Capture on the server thread; command completions may use this sender later. */
+        internal fun forCommand(player: ServerPlayer, permissions: ModPermissionService): ModPlayer =
+            ModPlayer(player, permissions, player.ecleanLocale())
+    }
+}
+
+/** Read only on the server thread that owns the player. */
+internal fun ServerPlayer.ecleanLocale(): String {
+    check(level().server.isSameThread) { "Read the player locale on the server thread" }
+    return clientInformation().language()
 }
 
 class ModPlayerProvider(
@@ -138,6 +154,12 @@ class ModMessageSender(private val server: MinecraftServer) : MessageSender {
         server.sendSystemMessage(ModText.native(component, server))
     }
 
+    override fun sendPlayerLocalized(playerId: String, render: (String?) -> Component?) = server.onThread {
+        val id = runCatching { UUID.fromString(playerId) }.getOrNull() ?: return@onThread
+        val player = server.playerList.getPlayer(id) ?: return@onThread
+        sendLocalized(player, render)
+    }
+
     override fun sendCommandSender(senderId: String, component: Component) {
         if (runCatching { UUID.fromString(senderId) }.isSuccess) sendPlayer(senderId, component)
         else sendConsole(component)
@@ -148,8 +170,19 @@ class ModMessageSender(private val server: MinecraftServer) : MessageSender {
         server.sendSystemMessage(message)
         server.playerList.players.forEach { it.sendSystemMessage(message) }
     }
+
+    override fun broadcastLocalized(render: (String?) -> Component?) = server.onThread {
+        render(null)?.let { server.sendSystemMessage(ModText.native(it, server)) }
+        server.playerList.players.forEach { sendLocalized(it, render) }
+    }
+
+    private fun sendLocalized(player: ServerPlayer, render: (String?) -> Component?) {
+        if (!player.isRemoved && !player.hasDisconnected()) {
+            render(player.ecleanLocale())?.let { player.sendSystemMessage(ModText.native(it, server)) }
+        }
+    }
 }
 
-private fun MinecraftServer.onThread(work: () -> Unit) {
+internal fun MinecraftServer.onThread(work: () -> Unit) {
     if (isSameThread) work() else execute(work)
 }

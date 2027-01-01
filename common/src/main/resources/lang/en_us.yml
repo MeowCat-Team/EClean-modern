@@ -2,6 +2,7 @@ prefix: <gray>[<green>EClean</green>]</gray>
 debug_prefix: <gray>[<gold>ECleanDebug</gold>]</gray>
 
 common.hover.view_distribution: <gray>Click to view entity counts by chunk</gray>
+common.hover.view_world_status: <gray>Click to view statistics for this world</gray>
 common.hover.view_chunk: <gray>Click to view entities in this chunk</gray>
 common.hover.tp: <gray>Click to teleport</gray>
 common.duration: "{hours}h {minutes}min {seconds}s"
@@ -16,6 +17,12 @@ debug.console_disable: |-
   <gray>To keep them disabled, set global.debug to false in the active configuration profile.</gray>
 debug.player_enable: <white>Debug messages are <green>enabled</green>. Run this command again to <red>disable</red> them.</white>
 debug.player_disable: <white>Debug messages are <red>disabled</red>. Run this command again to <green>enable</green> them.</white>
+debug.cleanup_batch: 'Cleanup batch: {worlds}'
+debug.cleanup_batch_preview: 'Cleanup preview batch: {worlds}'
+debug.trash_collected: 'Collected {count} item stacks into the trash can.'
+debug.trash_cleared: 'Clearing the trash can.'
+debug.item_despawned: 'Item despawned: {item}, world: {world}'
+debug.trash_recovery: 'Trash can recovery: {item}, world: {world}'
 
 cleanup.countdown.60: "<gray>Cleanup starts in <gold>1 minute</gold>.</gray>"
 cleanup.countdown.30: "<gray>Cleanup starts in <gold>30 seconds</gold>.</gray>"
@@ -193,7 +200,19 @@ command.history_header: |-
 command.history_line: |-
   <white>{time} [{source}/{kind}] Actor: {actor}; world: {world}; scope: {scope}; configuration revision: {revision}; duration: {duration} ms; status: {status}</white>
   <gray>Removed: dropped item entities {drop}, living entities {living}, dense entities {chunk}, trash items {trash}; failed removals: {failed}; skipped chunk scans: {skipped}.</gray>
+command.history.source.internal: Internal
+command.history.source.command: Command
+command.history.source.scheduled: Scheduled
+command.history.source.menu: Menu
+command.history.kind.all: All modules
+command.history.kind.drop: Dropped items
+command.history.kind.living: Living entities
+command.history.kind.density: Dense entities
+command.history.kind.trash: Trash can
+command.history.unspecified: Not specified
 command.top_header: <gold>Ranked by Count ({type})</gold>
+command.top.type.entity: Entity types
+command.top.type.chunk: Chunks
 command.top_entity: '<white>{rank}. {type}: {count} entities</white>'
 command.top_chunk: '<white>{rank}. World {world}, coordinates X: {x} Z: {z}, {count} entities</white>'
 command.players_header: <gold>{world}</gold>:{lines}
@@ -217,6 +236,10 @@ command.stats.world: |-
 command.stats.entity: |-
   <white>Chunk distribution for <yellow>{type}</yellow>:</white>
   {entity}
+command.stats.entity_locations: |-
+  <white>Locations of <yellow>{type}</yellow> in this chunk:</white>
+  {entity}
+command.stats.entity_location: '<white>{type} at X: {x}, Y: {y}, Z: {z}</white>'
 
 command.usage.debug: <green>/eclean debug</green> <white>Enable or disable debug messages</white>
 command.usage.reload: <green>/eclean reload</green> <white>Reload configuration and language files</white>
@@ -260,9 +283,13 @@ command.config.invalid_profile: '<red>Invalid configuration profile: {value}. Ch
 command.config.valid: "<green>Configuration {profile} and language files passed validation. This was a check only; no changes were applied.</green>"
 command.config.invalid: "<red>Configuration validation failed: {reason}. The active configuration remains unchanged.</red>"
 command.config.diff: "<yellow>Differences between configuration files and the active configuration: {changes}. These changes have not been applied.</yellow>"
+command.config.diff_none: <green>The configuration files match the active configuration.</green>
 command.config.diff_section: "<gold>{section}: - is the active configuration; + is the file change. Changes take effect after a successful reload.</gold>"
 command.config.effective: "<gold>Active configuration: profile {profile}, revision {revision}, world {world} (* means default rules).</gold>"
 command.config.source: "<gray>{field} comes from: {source}</gray>"
+command.config.source.enabled: '<gray>{field}: the module must be enabled, the world must not match disabledWorlds, and {override} must not be false.</gray>'
+command.config.source.update: '<gray>{field}: advanced.update.enabled and the legacy global.updateCheck setting must both be true.</gray>'
+command.config.source.type_rules: '<gray>{field}: typeRules[type] overrides maxDistance; protected types are still retained.</gray>'
 command.config.line: "<white>{line}</white>"
 command.config.semantics: |-
   <gray>normal and dev are independent profiles. Switching profiles does not inherit settings from the other profile.</gray>
@@ -273,3 +300,18 @@ command.config.semantics: |-
 update.available: "<yellow>New version available: {latest}. Current version: {current}. Download: {url}</yellow>"
 update.failed: "<yellow>Update check failed: {reason}. The next check will retry automatically.</yellow>"
 update.rate_limited: "GitHub API rate limit reached"
+system.started: EClean Modern enabled.
+system.stopped: EClean Modern disabled.
+system.config_rejected: Could not load configuration. Cleanup and recovery are paused. Fix the files and run /eclean reload.
+
+diagnostic.error.range: '{field} must be between {min} and {max}.'
+diagnostic.error.nonnegative: '{field} cannot be negative.'
+diagnostic.error.distance: '{field} must be a finite, non-negative distance.'
+diagnostic.error.locale: '{field} must be a language code, not a file path.'
+diagnostic.error.cron: 'Invalid Quartz expression in cleanup.cron: {reason}'
+diagnostic.error.cron_conflict: 'perWorld.intervalSeconds cannot be used together with cleanup.cron.'
+diagnostic.error.blank_world: 'perWorld.worlds contains an empty world name.'
+diagnostic.error.menu_color: 'Each color in advanced.menu must be a single MiniMessage color tag.'
+diagnostic.error.missing_file: 'Required file is missing: {file}.'
+diagnostic.error.empty_file: 'File {file} is empty.'
+diagnostic.error.yaml: 'Could not read YAML in {file}: {reason}'

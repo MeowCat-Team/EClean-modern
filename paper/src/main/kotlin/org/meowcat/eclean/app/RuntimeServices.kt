@@ -2,12 +2,15 @@ package org.meowcat.eclean.app
 
 import org.bukkit.command.CommandSender
 import org.meowcat.eclean.PL
+import org.meowcat.eclean.common.api.CommonCommandSender
 import org.meowcat.eclean.common.api.Platform
+import org.meowcat.eclean.command.PaperMessageProvider
 import org.meowcat.eclean.config.Config
 import org.meowcat.eclean.config.ConfigurationJobs
 import org.meowcat.eclean.config.ConfigurationReloadResult
 import org.meowcat.eclean.config.ConfiguredServiceLifecycle
 import org.meowcat.eclean.config.ManagedConfiguredService
+import org.meowcat.eclean.config.configurationDetail
 import org.meowcat.eclean.feature.cleanup.CleanupAnnouncementService
 import org.meowcat.eclean.feature.cleanup.CleanupCoordinator
 import org.meowcat.eclean.feature.cleanup.CleanupHistoryService
@@ -22,7 +25,6 @@ import org.meowcat.eclean.paper.adapt.PaperPlatform
 import org.meowcat.eclean.paper.adapt.PaperTeleportService
 import org.meowcat.eclean.paper.adapt.PaperTrashcanService
 import org.meowcat.eclean.feature.stats.WorldStatsService
-import org.meowcat.eclean.platform.FoliaDetector
 import org.meowcat.eclean.platform.Schedulers
 import org.meowcat.eclean.platform.execution.BukkitExecutionGateway
 import org.meowcat.eclean.platform.execution.ExecutionGateway
@@ -30,6 +32,7 @@ import org.meowcat.eclean.service.PlayerTeleportService
 import org.meowcat.eclean.service.StatusSnapshotService
 import org.meowcat.eclean.service.TemporaryReturnEvent
 import org.meowcat.eclean.service.TemporaryReturnService
+import java.util.logging.Level
 
 class RuntimeServices {
     @Volatile private var stopped = false
@@ -45,7 +48,7 @@ class RuntimeServices {
         language = language,
         activate = { configuredServices.activate(it) },
         deactivate = { configuredServices.stop() },
-        onLoadFailure = { PL.logger.severe("Configuration rejected; cleanup and recovery are paused. Fix the files and run /eclean reload: ${it.message}") },
+        onLoadFailure = { PL.logger.log(Level.SEVERE, MLang["system.config_rejected"], it) },
     )
     val execution: ExecutionGateway = BukkitExecutionGateway()
     val statusSnapshots = StatusSnapshotService()
@@ -92,7 +95,7 @@ class RuntimeServices {
             TemporaryReturnEvent.ReturnFailed -> "command.teleport.return_failed"
             TemporaryReturnEvent.Busy -> "command.teleport.busy"
         }
-        messages.send(player, MLang[key])
+        messages.sendKey(player, key)
     }
     val trashcanTicker = TrashcanTicker(
         scheduler = commonScheduler,
@@ -105,9 +108,10 @@ class RuntimeServices {
     val cleanupAnnouncementService = CleanupAnnouncementService(
         messageSender = commonPlatform.messageSender,
         serverInfo = commonPlatform.serverInfo,
-        prefixProvider = { MLang["prefix"] },
-        countdownMessageProvider = { seconds -> MLang.getOrNull("cleanup.countdown.$seconds") },
+        prefixProvider = { locale -> MLang.getFor(locale, "prefix") },
+        countdownMessageProvider = { locale, seconds -> MLang.getOrNullFor(locale, "cleanup.countdown.$seconds") },
         shouldBroadcastWhenNoPlayers = { Config.current.cleanup.broadcastWhenNoPlayers },
+        countdownAvailable = { seconds -> language.hasAnyTranslation("cleanup.countdown.$seconds") },
     )
     val cleanupCoordinator = CleanupCoordinator(messages, statusSnapshots)
     val cleanupTickService: CleanupTicker = CleanupTicker(
@@ -125,8 +129,9 @@ class RuntimeServices {
         permissionService = commonPlatform.permissionService,
         messageSender = commonPlatform.messageSender,
         config = { Config.current },
-        prefixProvider = { MLang["prefix"] },
-        messageProvider = { MLang[it] },
+        prefixProvider = { locale -> MLang.getFor(locale, "prefix") },
+        messageProvider = { locale, key -> MLang.getFor(locale, key) },
+        entityName = PaperMessageProvider(null)::entityName,
     )
     val configuredServices = ConfiguredServiceLifecycle(listOf(
         ManagedConfiguredService(cleanupTickService::start, cleanupTickService::stop),
@@ -151,41 +156,41 @@ class RuntimeServices {
         Config.load(sender)
     }
 
-    fun reload(sender: CommandSender, profile: org.meowcat.eclean.config.model.ConfigProfile? = null) {
+    fun reload(sender: CommonCommandSender, profile: org.meowcat.eclean.config.model.ConfigProfile? = null) {
         configJobs.reload(profile) { outcome ->
             if (!stopped) when (outcome) {
                 is ConfigurationReloadResult.AlreadyActive ->
-                    messages.send(sender, MLang["command.config.already", "profile" to outcome.profile.id])
+                    messages.sendKey(sender, "command.config.already", "profile" to outcome.profile.id)
                 is ConfigurationReloadResult.Applied -> {
                     val appliedProfile = outcome.profile
-                    messages.send(sender, if (appliedProfile == null) MLang["command.reload_done"]
-                        else MLang["command.config.switched", "profile" to appliedProfile.id])
+                    if (appliedProfile == null) messages.sendKey(sender, "command.reload_done")
+                    else messages.sendKey(sender, "command.config.switched", "profile" to appliedProfile.id)
                 }
                 is ConfigurationReloadResult.Failed -> {
                     val failure = outcome.error
-                    val reason = failure.cause?.message ?: failure.message ?: failure.javaClass.simpleName
-                    messages.warn("Configuration rejected; previous configuration remains active: $reason", failure)
-                    messages.send(sender, MLang["command.reload_failed", "reason" to reason])
+                    messages.warn(MLang["command.reload_failed", "reason" to configurationDetail(null, failure, language)], failure)
+                    messages.sendKey(sender, "command.reload_failed", "reason" to configurationDetail(sender.locale, failure, language))
                 }
             }
         }
     }
 
-    fun inspectConfig(sender: CommandSender, diff: Boolean) {
+    fun inspectConfig(sender: CommonCommandSender, diff: Boolean) {
         configJobs.inspect(diff) { result ->
             if (stopped) return@inspect
             result.onSuccess { report ->
-                if (!diff) messages.send(sender, MLang["command.config.valid", "profile" to report.profile.id])
+                if (!diff) messages.sendKey(sender, "command.config.valid", "profile" to report.profile.id)
+                else if (report.changes.isEmpty()) messages.sendKey(sender, "command.config.diff_none")
                 else {
-                    messages.send(sender, MLang["command.config.diff", "changes" to report.changes.joinToString(", ").ifEmpty { "-" }])
+                    messages.sendKey(sender, "command.config.diff", "changes" to report.changes.joinToString(", "))
                     for (change in report.sections) {
-                        messages.send(sender, MLang["command.config.diff_section", "section" to change.section.displayName])
-                        change.before.lines().forEach { messages.send(sender, MLang["command.config.line", "line" to "- $it"]) }
-                        change.after.lines().forEach { messages.send(sender, MLang["command.config.line", "line" to "+ $it"]) }
+                        messages.sendKey(sender, "command.config.diff_section", "section" to change.section.displayName)
+                        change.before.lines().forEach { messages.sendKey(sender, "command.config.line", "line" to "- $it") }
+                        change.after.lines().forEach { messages.sendKey(sender, "command.config.line", "line" to "+ $it") }
                     }
                 }
             }.onFailure { failure ->
-                messages.send(sender, MLang["command.config.invalid", "reason" to (failure.message ?: failure.javaClass.simpleName)])
+                messages.sendKey(sender, "command.config.invalid", "reason" to configurationDetail(sender.locale, failure, language))
             }
         }
     }

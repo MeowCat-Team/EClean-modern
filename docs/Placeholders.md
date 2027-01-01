@@ -31,4 +31,4 @@ History records each actual world/module execution, including source, actor, sco
 
 ## Time and restarts
 
-Formatted durations use the plugin's configured language. Trash expiry is tracked per entry; merging new items does not extend an existing entry's lifetime. Trash-can contents, history, and cumulative removal counts reset on server restart.
+Formatted durations use the online player's Minecraft language when a player is supplied, or the server language when no player or matching translation is available. Trash expiry is tracked per entry; merging new items does not extend an existing entry's lifetime. Trash-can contents, history, and cumulative removal counts reset on server restart.

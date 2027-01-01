@@ -97,6 +97,7 @@ private fun sendEntityStats(
         sender.sendMessage(miniMessage.deserialize(messageProvider.get("command.invalid.entity_type", "type" to typeName)))
         return
     }
+    val displayType = messageProvider.entityName(type)
     if (chunkX != null && chunkZ != null) {
         worldStatsProvider.collectChunkEntities(worldName, type, chunkX, chunkZ) { details ->
             if (details == null) {
@@ -110,11 +111,13 @@ private fun sendEntityStats(
             val entity = details.joinToString(messageProvider.get("command.stats.spacing")) { detail ->
                 val command = "/eclean tp $worldName ${detail.x} ${detail.y} ${detail.z}"
                 val hover = messageProvider.get("common.hover.tp")
-                commandLink(miniMessage.escapeTags("$typeName @ ${detail.x}, ${detail.y}, ${detail.z}"), command, hover)
+                val content = messageProvider.get("command.stats.entity_location", "type" to displayType,
+                    "x" to detail.x, "y" to detail.y, "z" to detail.z)
+                commandLink(content, command, hover)
             }
             sender.sendMessage(
                 miniMessage.deserialize(
-                    messageProvider.get("command.stats.entity", "type" to messageProvider.entityName(type), "entity" to entity.richText())
+                    messageProvider.get("command.stats.entity_locations", "type" to displayType, "entity" to entity.richText())
                 )
             )
         }
@@ -138,7 +141,7 @@ private fun sendEntityStats(
         }
         sender.sendMessage(
             miniMessage.deserialize(
-                messageProvider.get("command.stats.entity", "type" to messageProvider.entityName(type), "entity" to entity.richText())
+                messageProvider.get("command.stats.entity", "type" to displayType, "entity" to entity.richText())
             )
         )
     }

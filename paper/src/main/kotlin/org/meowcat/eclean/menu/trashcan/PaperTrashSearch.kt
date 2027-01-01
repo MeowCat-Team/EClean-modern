@@ -10,6 +10,7 @@ import org.meowcat.eclean.feature.trashcan.ItemSearchResult
 import org.meowcat.eclean.lang.MLang
 import org.meowcat.eclean.platform.FoliaDetector
 import org.meowcat.eclean.platform.Schedulers
+import org.meowcat.eclean.platform.captureLocale
 import org.meowcat.eclean.ui.UiMenu
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -85,7 +86,7 @@ internal class PaperTrashSearch(
         page.screen.dismiss(player)
         val candidates = page.menu.searchCandidates()
         // Read Bukkit/store state here; loading the locale and scoring use only snapshots off-thread.
-        val locale = player.locale().toLanguageTag()
+        val locale = player.captureLocale() ?: "en_us"
         Schedulers.runAsync {
             val result = ItemSearch.find(query, candidates, ItemSearchLanguages.names(locale), ItemSearchLanguages.names("en_us"))
             Schedulers.runForEntity(player) {
@@ -106,7 +107,8 @@ internal class PaperTrashSearch(
 
     private fun showResults(previous: Page, query: String, state: String, allItems: List<ItemSearchCandidate>) {
         val items = allItems.take(MAX_CHOICES)
-        val heading = MLang["$MESSAGES.$state"] + if (allItems.size > items.size) "\n" + MLang["$MESSAGES.limited"] else ""
+        val text = MLang.forLocale(previous.player.captureLocale())
+        val heading = text["$MESSAGES.$state"] + if (allItems.size > items.size) "\n" + text["$MESSAGES.limited"] else ""
         advance(previous) { page ->
             page.screen.showChoices(page.player, heading, items, { item ->
                 if (item in items) respond(page) { select(page, query, item) }

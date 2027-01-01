@@ -20,16 +20,16 @@ class OptionalIntegrations {
     private val updateChecker = UpdateChecker(
         currentVersion = { PL.pluginMeta.version },
         onAvailable = { notice ->
-            PL.services.messages.send(Bukkit.getConsoleSender(), MLang[
+            PL.services.messages.sendKey(Bukkit.getConsoleSender(),
                 "update.available", "latest" to notice.latest, "current" to notice.current, "url" to notice.url,
-            ])
+            )
         },
         onFailure = { failure ->
             val reason = when (failure) {
                 UpdateFailure.RateLimited -> MLang["update.rate_limited"]
                 is UpdateFailure.Other -> failure.reason
             }
-            PL.services.messages.send(Bukkit.getConsoleSender(), MLang["update.failed", "reason" to reason])
+            PL.services.messages.sendKey(Bukkit.getConsoleSender(), "update.failed", "reason" to reason)
         },
     )
 

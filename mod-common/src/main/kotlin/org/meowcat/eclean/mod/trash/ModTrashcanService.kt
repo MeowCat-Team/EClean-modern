@@ -9,6 +9,7 @@ import org.meowcat.eclean.common.api.CommonPlayer
 import org.meowcat.eclean.common.api.Scheduler
 import org.meowcat.eclean.config.ConfigBundle
 import org.meowcat.eclean.mod.menu.ModMenuManager
+import org.meowcat.eclean.mod.platform.ecleanLocale
 import org.meowcat.eclean.feature.trashcan.TrashcanEntryView
 import org.meowcat.eclean.feature.trashcan.TrashcanService
 import org.meowcat.eclean.lang.LanguageManager
@@ -36,9 +37,9 @@ class ModTrashcanService(
         scheduler.runForEntity(player.uniqueId) {
             val native = runCatching { server.playerList.getPlayer(UUID.fromString(player.uniqueId)) }.getOrNull()
                 ?: return@runForEntity
-            if (!enabled) { native.sendSystemMessage(text(language["command.trash_disable"])); return@runForEntity }
+            if (!enabled) { message(native, "command.trash_disable"); return@runForEntity }
             if (!permission(native, PermissionNode.TRASH_OPEN)) {
-                native.sendSystemMessage(text(language["command.no_permission"]))
+                message(native, "command.no_permission")
                 return@runForEntity
             }
             menus?.openTrash(native)
@@ -86,13 +87,19 @@ class ModTrashcanService(
         val count = store.clear()
         scheduler.runGlobal {
             server.playerList.players.filter { permission(it, PermissionNode.ALERTS) }
-                .forEach { it.sendSystemMessage(text(language["command.trash_clean_done"])) }
+                .forEach { message(it, "command.trash_clean_done") }
             refreshOpenMenus()
         }
         return count
     }
 
     fun refreshOpenMenus() { menus?.refreshTrashcanMenus() }
+
+    private fun message(player: ServerPlayer, key: String) {
+        if (!player.isRemoved && !player.hasDisconnected()) {
+            player.sendSystemMessage(text(language.getFor(player.ecleanLocale(), key)))
+        }
+    }
 
     private fun notifyCollection() {
         if (!refreshPending.compareAndSet(false, true)) return

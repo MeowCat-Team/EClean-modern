@@ -25,6 +25,7 @@ import org.meowcat.eclean.feature.trashcan.ItemSearch
 import org.meowcat.eclean.feature.trashcan.ItemSearchCandidate
 import org.meowcat.eclean.feature.trashcan.ItemSearchLanguages
 import org.meowcat.eclean.feature.trashcan.ItemSearchResult
+import org.meowcat.eclean.mod.platform.ecleanLocale
 import java.util.Optional
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -42,6 +43,7 @@ internal class ModTrashSearch(private val manager: ModMenuManager) {
         val screen: TrashcanScreen,
         val level: ServerLevel,
         val stage: Stage,
+        val text: ModMenuText,
     ) {
         val token: String = UUID.randomUUID().toString()
         val openedAt: Long = System.nanoTime()
@@ -102,9 +104,9 @@ internal class ModTrashSearch(private val manager: ModMenuManager) {
 
     private fun search(player: ServerPlayer, screen: TrashcanScreen, query: String) {
         val playerId = player.uuid
-        val locale = player.clientInformation().language()
+        val locale = player.ecleanLocale()
         val candidates = screen.searchCandidates()
-        val processing = Session(player, screen, player.level(), Stage.Processing)
+        val processing = session(player, screen, Stage.Processing)
         sessions[playerId] = processing
         // Only immutable search data crosses to the worker. Loading translations and ranking don't touch Minecraft.
         manager.scheduler.runAsync {
@@ -136,11 +138,11 @@ internal class ModTrashSearch(private val manager: ModMenuManager) {
     }
 
     private fun showQuery(player: ServerPlayer, screen: TrashcanScreen, query: String, feedback: String? = null) {
-        val session = Session(player, screen, player.level(), Stage.Query)
-        val body = listOfNotNull(feedback, "hint").map { PlainMessage(label(it), WIDTH) }
-        val input = TextInput(WIDTH, label("query"), true, query, ItemSearch.MAX_QUERY_LENGTH, Optional.empty())
+        val session = session(player, screen, Stage.Query)
+        val body = listOfNotNull(feedback, "hint").map { PlainMessage(label(session, it), WIDTH) }
+        val input = TextInput(WIDTH, label(session, "query"), true, query, ItemSearch.MAX_QUERY_LENGTH, Optional.empty())
         show(session, body, listOf(Input(TrashSearchAction.QUERY_KEY, input)),
-            listOf(button(session, label("submit"), TrashSearchAction.SUBMIT)))
+            listOf(button(session, label(session, "submit"), TrashSearchAction.SUBMIT)))
     }
 
     private fun showResults(
@@ -151,33 +153,37 @@ internal class ModTrashSearch(private val manager: ModMenuManager) {
         candidates: List<ItemSearchCandidate> = emptyList(),
     ) {
         val displayed = candidates.take(TrashSearchAction.MAX_CHOICES)
-        val session = Session(player, screen, player.level(), Stage.Results(query, displayed.map { it.id }))
+        val session = session(player, screen, Stage.Results(query, displayed.map { it.id }))
         val body = buildList {
-            add(PlainMessage(label(heading), WIDTH))
-            if (displayed.size < candidates.size) add(PlainMessage(label("limited"), WIDTH))
+            add(PlainMessage(label(session, heading), WIDTH))
+            if (displayed.size < candidates.size) add(PlainMessage(label(session, "limited"), WIDTH))
         }
         val buttons = displayed.mapIndexed { index, candidate ->
             val name = Component.translatableWithFallback(candidate.translationKey, candidate.id.substringAfter(':').replace('_', ' '))
                 .append(Component.literal(" (${candidate.id})"))
             button(session, name, TrashSearchAction.FIRST_CHOICE + index, tooltip = name)
-        } + button(session, label("retry"), TrashSearchAction.RETRY)
+        } + button(session, label(session, "retry"), TrashSearchAction.RETRY)
         show(session, body, emptyList(), buttons)
     }
 
     private fun show(session: Session, body: List<PlainMessage>, inputs: List<Input>, actions: List<ActionButton>) {
         if (!valid(session, System.nanoTime())) return
         val dialog = MultiActionDialog(
-            CommonDialogData(label("title"), Optional.empty(), true, false, DialogAction.CLOSE, body, inputs),
+            CommonDialogData(label(session, "title"), Optional.empty(), true, false, DialogAction.CLOSE, body, inputs),
             actions,
             // Vanilla calls this same exit action when the player presses Escape.
-            Optional.of(button(session, label("cancel"), TrashSearchAction.CANCEL)),
+            Optional.of(button(session, label(session, "cancel"), TrashSearchAction.CANCEL)),
             1,
         )
         sessions[session.player.uuid] = session
         session.player.openDialog(Holder.direct(dialog))
     }
 
-    private fun label(key: String): Component = manager.component(manager.language["menu.trashcan.search.dialog.$key"])
+    private fun session(player: ServerPlayer, screen: TrashcanScreen, stage: Stage): Session =
+        Session(player, screen, player.level(), stage, manager.viewerText(player))
+
+    private fun label(session: Session, key: String): Component =
+        manager.component(session.text["menu.trashcan.search.dialog.$key"])
 
     private fun button(session: Session, label: Component, action: Int, tooltip: Component? = null): ActionButton =
         ActionButton(CommonButtonData(label, Optional.ofNullable(tooltip), WIDTH), Optional.of(TrashSearchAction.button(session.token, action)))

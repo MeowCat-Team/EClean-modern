@@ -1,0 +1,317 @@
+prefix: <gray>[<green>EClean</green>]</gray>
+debug_prefix: <gray>[<gold>ECleanDebug</gold>]</gray>
+
+common.hover.view_distribution: <gray>Нажмите, чтобы посмотреть число сущностей по чанкам</gray>
+common.hover.view_world_status: <gray>Нажмите, чтобы посмотреть статистику этого мира</gray>
+common.hover.view_chunk: <gray>Нажмите, чтобы посмотреть сущности в этом чанке</gray>
+common.hover.tp: <gray>Нажмите, чтобы телепортироваться</gray>
+common.duration: "{hours} ч {minutes} мин {seconds} с"
+common.complete: "Завершено"
+common.incomplete: "Не завершено"
+
+debug.console_enable: |-
+  <white>Отладочные сообщения временно <green>включены</green>. После перезапуска вступит в силу настройка сервера. Повторите команду, чтобы <red>выключить</red> сообщения.</white>
+  <gray>Чтобы оставить их включёнными, задайте для global.debug значение true в активном профиле конфигурации.</gray>
+debug.console_disable: |-
+  <white>Отладочные сообщения временно <red>выключены</red>. После перезапуска вступит в силу настройка сервера. Повторите команду, чтобы <green>включить</green> сообщения.</white>
+  <gray>Чтобы оставить их выключенными, задайте для global.debug значение false в активном профиле конфигурации.</gray>
+debug.player_enable: <white>Отладочные сообщения <green>включены</green>. Повторите команду, чтобы их <red>выключить</red>.</white>
+debug.player_disable: <white>Отладочные сообщения <red>выключены</red>. Повторите команду, чтобы их <green>включить</green>.</white>
+debug.cleanup_batch: 'Миры для пакетной очистки: {worlds}'
+debug.cleanup_batch_preview: 'Миры для предпросмотра пакетной очистки: {worlds}'
+debug.trash_collected: 'Стопок предметов собрано в корзину: {count}.'
+debug.trash_cleared: 'Корзина очищается.'
+debug.item_despawned: 'Предмет исчез: {item}; мир: {world}'
+debug.trash_recovery: 'Перенос предмета в корзину: {item}; мир: {world}'
+
+cleanup.countdown.60: "<gray>Очистка начнётся через <gold>1 минуту</gold>.</gray>"
+cleanup.countdown.30: "<gray>Очистка начнётся через <gold>30 секунд</gold>.</gray>"
+cleanup.countdown.10: "<gray>Очистка начнётся через <gold>10 секунд</gold>.</gray>"
+cleanup.countdown.0: "<yellow>Идёт очистка...</yellow>"
+cleanup.finish.drop: '<white>Сущностей выпавших предметов найдено: <gold>{total}</gold>; удалено: <gold>{cleaned}</gold>.</white>'
+cleanup.finish.living: '<white>Живых сущностей найдено: <gold>{total}</gold>; удалено: <gold>{cleaned}</gold>.</white>'
+cleanup.finish.chunk: '<white>Из скоплений удалено сущностей: <gold>{cleaned}</gold>.</white>'
+cleanup.finish.world: '<white>Очистка мира {world} завершена. Удалено: сущностей выпавших предметов — {drop}, живых сущностей — {living}, сущностей из скоплений — {dense}.</white>'
+cleanup.alert.entity: '<red>Слишком много сущностей: </red><white>число сущностей типа {type} в мире {world} достигло {count}.</white>'
+cleanup.alert.dense: '<red>Обнаружено скопление сущностей: </red><white>число сущностей типа {entity} в чанке {chunk} достигло {count}.</white>'
+cleanup.scope.worlds: "Миров: {count}"
+cleanup.summary.done: |-
+  <green>Очистка завершена</green> <dark_gray>·</dark_gray> <aqua>{scope}</aqua>
+    <gray>Удалено: сущностей выпавших предметов <gold>{drop}</gold> <dark_gray>·</dark_gray> живых сущностей <gold>{living}</gold> <dark_gray>·</dark_gray> сущностей из скоплений <gold>{dense}</gold></gray>
+cleanup.summary.preview: |-
+  <aqua>Предпросмотр очистки</aqua> <dark_gray>·</dark_gray> <aqua>{scope}</aqua>
+    <gray>К удалению: сущностей выпавших предметов <gold>{drop}</gold> <dark_gray>·</dark_gray> живых сущностей <gold>{living}</gold> <dark_gray>·</dark_gray> сущностей из скоплений <gold>{dense}</gold></gray>
+    <gray>Это только предпросмотр. Ни одна сущность не удалена.</gray>
+cleanup.summary.partial: |-
+    <yellow>Операция выполнена не полностью: ошибок — <red>{failed}</red>, проверок чанков пропущено — <gold>{skipped}</gold>.</yellow>
+    <gray>Подробности доступны по команде <yellow>/eclean history</yellow>.</gray>
+
+menu.dense.title: <gold>Скопления сущностей</gold>
+menu.dense.item.name: <gold>{type}</gold>
+menu.dense.item.lore: |-
+  <white>Количество: {amount}</white>
+  <white>Чанк: {chunk}</white>
+  <green>ЛКМ — телепортироваться</green>
+  <yellow>ПКМ — посмотреть, что будет удалено, и подтвердить очистку</yellow>
+menu.dense.prev.name: <gold>Предыдущая страница</gold>
+menu.dense.prev.lore: <white>Нажмите, чтобы перейти на предыдущую страницу</white>
+menu.dense.next.name: <gold>Следующая страница</gold>
+menu.dense.next.lore: <white>Нажмите, чтобы перейти на следующую страницу</white>
+menu.dense.temp.name: <gold>Временная телепортация</gold>
+menu.dense.temp.lore: |-
+  <white>Через 30 секунд после успешной телепортации вы вернётесь на исходное место.</white>
+  <white>Нажмите для включения или выключения. При закрытии меню функция выключается.</white>
+  <white>Состояние: {status}</white>
+menu.dense.temp.status.true: <green>Включено</green>
+menu.dense.temp.status.false: <red>Выключено</red>
+menu.dense.clean: "<white>Очистка сущностей типа {type} в чанке {chunk}: удалено — {count}, не удалось удалить — {failed}.</white>"
+menu.dense.confirm.title: <gold>Подтверждение очистки скопления</gold>
+menu.dense.confirm.target: <gold>Область очистки</gold>
+menu.dense.confirm.lore: |-
+  <white>Чанк: {chunk}</white>
+  <white>Тип сущностей: {type}; текущее количество: {total}</white>
+  <red>К удалению: {selected}</red>
+  <green>Останется: {retained} (защищены или не превышают лимит)</green>
+  <gray>Применяются правила плотности для этого мира. Подтвердите очистку за 30 секунд.</gray>
+  <gray>Удаляются только сущности из предпросмотра. Правила защиты проверяются повторно.</gray>
+menu.dense.confirm.accept: <red>ЛКМ — подтвердить очистку</red>
+menu.dense.confirm.cancel: <green>Отменить и вернуться</green>
+menu.dense.nothing: <green>По текущим правилам удалять нечего.</green>
+menu.dense.unavailable: |-
+  <yellow>Этот предпросмотр больше недействителен. Запустите предпросмотр заново.</yellow>
+  <gray>Возможно, настройки изменились, время подтверждения истекло, очистка выключена или чанк выгружен.</gray>
+
+menu.trashcan.title: <gold>Общая корзина</gold>
+menu.trashcan.item.lore: |-
+  <white>Всего: {amount}</white>
+  <green>ЛКМ — взять 1 предмет</green>
+  <green>ПКМ — взять половину стопки</green>
+  <green>Shift+ЛКМ — взять целую стопку</green>
+menu.trashcan.item.expire: '<gray>Осталось времени: {expire}</gray>'
+menu.trashcan.prev.name: <gold>Предыдущая страница</gold>
+menu.trashcan.prev.lore: <white>Нажмите, чтобы перейти на предыдущую страницу</white>
+menu.trashcan.next.name: <gold>Следующая страница</gold>
+menu.trashcan.next.lore: <white>Нажмите, чтобы перейти на следующую страницу</white>
+menu.trashcan.category.name: <gold>Категория</gold>
+menu.trashcan.category.all: <white>Все</white>
+menu.trashcan.category.block: <white>Блоки</white>
+menu.trashcan.category.equipment: <white>Снаряжение</white>
+menu.trashcan.category.food: <white>Еда</white>
+menu.trashcan.category.tool: <white>Инструменты</white>
+menu.trashcan.category.misc: <white>Прочее</white>
+menu.trashcan.category.lore: |-
+  <gray>Текущая категория: {category}</gray>
+
+  <yellow>Нажмите, чтобы сменить категорию</yellow>
+
+  <gray>Предметы в корзине доступны всем игрокам.</gray>
+  <gray>По истечении срока хранения предметы удаляются. При перезапуске сервера корзина очищается.</gray>
+menu.trashcan.sort.name: <gold>Сортировка</gold>
+menu.trashcan.sort.count_desc: <white>По убыванию количества</white>
+menu.trashcan.sort.name_asc: <white>По ID предмета</white>
+menu.trashcan.sort.time_asc: <white>По оставшемуся времени (сначала меньшее)</white>
+menu.trashcan.sort.lore: |-
+  <gray>Текущая сортировка: {sort}</gray>
+
+  <yellow>Нажмите, чтобы изменить сортировку</yellow>
+
+  <gray>Нажимайте на предметы в инвентаре снизу, чтобы положить их в корзину:</gray>
+  <white>ЛКМ — 1 предмет; ПКМ — половина стопки; Shift+ЛКМ — целая стопка.</white>
+menu.trashcan.search.name: <gold>Поиск</gold>
+menu.trashcan.search.dialog.lore: |-
+  <gray>Ищите предмет по названию или ID.</gray>
+  <yellow>Нажмите, чтобы открыть поиск только для себя.</yellow>
+menu.trashcan.search.dialog.active: |-
+  <white>Текущий запрос: {query}</white>
+  <gray>ЛКМ — сбросить · ПКМ — изменить</gray>
+menu.trashcan.search.dialog.title: <gold>Корзина · Поиск предметов</gold>
+menu.trashcan.search.dialog.hint: <gray>Введите название предмета на языке вашей игры или его ID, например minecraft:diamond.</gray>
+menu.trashcan.search.dialog.query: Название или ID предмета
+menu.trashcan.search.dialog.submit: Найти
+menu.trashcan.search.dialog.cancel: Вернуться в корзину
+menu.trashcan.search.dialog.retry: Изменить запрос
+menu.trashcan.search.dialog.matches: <white>Найдено несколько видов предметов. Выберите один из них.</white>
+menu.trashcan.search.dialog.suggestions: <yellow>Совпадений нет. Возможно, вы имели в виду один из этих предметов?</yellow>
+menu.trashcan.search.dialog.not_found: <gray>В корзине нет подходящих предметов. Попробуйте другое название или ID.</gray>
+menu.trashcan.search.dialog.empty: <gray>Введите название или ID предмета, чтобы начать поиск.</gray>
+menu.trashcan.search.dialog.limited: <gray>Показаны только первые результаты. Уточните запрос, чтобы найти нужный предмет.</gray>
+menu.trashcan.deposit_failed: <red>Не удалось положить предмет в корзину. Попробуйте позже.</red>
+menu.trashcan.empty.name: <gray>Нет предметов</gray>
+menu.trashcan.empty.lore: |-
+  <gray>Корзина пуста или нет предметов, подходящих под выбранные фильтры.</gray>
+  <gray>Попробуйте сменить категорию или сбросить поиск.</gray>
+  <yellow>Нажимайте на предметы в инвентаре снизу, чтобы положить их в корзину.</yellow>
+
+menu.page.position: "<gray>Страница <white>{page}</white> из <white>{pages}</white></gray>"
+menu.page.first: <gray>Вы на первой странице</gray>
+menu.page.last: <gray>Вы на последней странице</gray>
+menu.stats.title: <gold>Статистика сущностей — {world}</gold>
+menu.stats.item.name: <gold>{type}</gold>
+menu.stats.item.lore: |-
+  <white>Мир: {world}</white>
+  <white>Количество: {count}</white>
+  <gray>Нажмите, чтобы посмотреть число сущностей по чанкам</gray>
+menu.stats.item.lore_blocked: |-
+  <white>Мир: {world}</white>
+  <white>Количество: {count}</white>
+  <gray>У вас нет прав на просмотр распределения сущностей.</gray>
+
+command.no_permission: <red>У вас нет прав на выполнение этой команды.</red>
+command.player_only: <red>Эту команду может выполнить только игрок.</red>
+command.invalid.number: '<red>Недопустимое число: {number}.</red>'
+command.invalid.entity_type: <red><yellow>{type}</yellow> — недопустимый тип сущности.</red>
+command.invalid.world: <red>Мир <yellow>{world}</yellow> не существует.</red>
+command.reload_done: <green>Конфигурация и языковые файлы перезагружены.</green>
+command.reload_failed: '<red>Не удалось загрузить конфигурацию. По-прежнему используется предыдущая конфигурация. Причина: {reason}</red>'
+command.stats_collect_failed: <red>Не удалось собрать статистику мира. Попробуйте позже.</red>
+
+command.trash_disable: <yellow>Функция корзины отключена.</yellow>
+command.trash_open: <green>Корзина открыта.</green>
+command.trash_clean_done: <green>Корзина очищена.</green>
+command.trash_stats_empty: <gray>Корзина пуста.</gray>
+command.trash_stats_header: '<aqua>Предметы в корзине (видов: {count})</aqua>'
+command.trash_stats_line: '<white>{item} × {amount}</white> <gray>Осталось времени: {expire}</gray>'
+command.trash_never_expire: "Без срока хранения; удаляется при перезапуске сервера"
+command.trash_preview: "<white>Предметов в корзине: {count}. Это только предпросмотр, корзина не очищалась.</white>"
+command.trash_cleared: "<white>Корзина очищена. Удалено предметов: {count}.</white>"
+
+command.clean_done: <yellow>Очистка завершилась. Введите /eclean history, чтобы посмотреть подробные результаты по мирам.</yellow>
+command.clean_dry_done: <green>Предпросмотр завершён. Ни одна сущность не удалена.</green>
+command.clean_dry_living: '<green>Предпросмотр: миров проверено — {worlds}, живых сущностей найдено — <gold>{total}</gold>; к удалению — <gold>{cleaned}</gold>.</green>'
+command.clean_dry_drop: '<green>Предпросмотр: миров проверено — {worlds}, сущностей выпавших предметов найдено — <gold>{total}</gold>; к удалению — <gold>{cleaned}</gold>.</green>'
+command.clean_dry_chunk: '<green>Предпросмотр: зон скопления сущностей — {regions}; сущностей к удалению — <gold>{cleaned}</gold>.</green>'
+command.clean_world_result: '<green>Сущностей найдено: {total}; удалено: {cleaned}.</green>'
+command.clean_world_chunk_result: '<green>Из скоплений удалено сущностей: {cleaned}.</green>'
+command.clean_result: |-
+  <green>Результаты очистки</green> <dark_gray>·</dark_gray> <gray>Сущностей удалено: <gold>{cleaned}</gold></gray>
+  <gray>Не удалось удалить: <red>{failed}</red>; проверок чанков пропущено: <yellow>{skipped}</yellow>; состояние: {status}</gray>
+command.clean_preview_result: |-
+  <aqua>Предпросмотр очистки</aqua> <dark_gray>·</dark_gray> <gray>Сущностей к удалению: <gold>{cleaned}</gold></gray>
+  <gray>Ошибок: <red>{failed}</red>; проверок чанков пропущено: <yellow>{skipped}</yellow>; состояние: {status}</gray>
+  <gray>Это только предпросмотр. Ни одна сущность не удалена.</gray>
+
+command.status.header: <gold>Статистика по серверу</gold>
+command.status.world: '<white>Мир <gold>{world}</gold>: сущностей — {entities}, загруженных чанков — {chunks}, из них принудительно загруженных — {force}.</white>'
+command.status.total: '<white>Всего сущностей на сервере: <gold>{total}</gold>.</white>'
+command.history_empty: <gray>Записей об очистке пока нет.</gray>
+command.history_header: |-
+  <gold>Последние очистки</gold>
+  <gray>Каждая очистка записывается отдельно по мирам и модулям. Выпавшие предметы считаются по сущностям, содержимое корзины — поштучно.</gray>
+command.history_line: |-
+  <white>{time} [{source}/{kind}] Инициатор: {actor}; мир: {world}; область: {scope}; ревизия конфигурации: {revision}; время: {duration} мс; состояние: {status}</white>
+  <gray>Удалено: сущностей выпавших предметов — {drop}, живых сущностей — {living}, сущностей из скоплений — {chunk}, предметов из корзины — {trash}; ошибок удаления — {failed}; проверок чанков пропущено — {skipped}.</gray>
+command.history.source.internal: Внутренний запуск
+command.history.source.command: Команда
+command.history.source.scheduled: По расписанию
+command.history.source.menu: Меню
+command.history.kind.all: Все модули
+command.history.kind.drop: Выпавшие предметы
+command.history.kind.living: Живые сущности
+command.history.kind.density: Скопления сущностей
+command.history.kind.trash: Корзина
+command.history.unspecified: Не указано
+command.top_header: <gold>Рейтинг по количеству ({type})</gold>
+command.top.type.entity: Типы сущностей
+command.top.type.chunk: Чанки
+command.top_entity: '<white>{rank}. {type} — сущностей: {count}</white>'
+command.top_chunk: '<white>{rank}. Мир {world}, координаты X: {x} Z: {z}, сущностей: {count}</white>'
+command.players_header: <gold>{world}</gold>:{lines}
+command.player_location: '  <aqua>{player}</aqua><white>: X: {x} Y: {y} Z: {z}</white>'
+
+command.teleport.done: <green>Телепортация выполнена.</green>
+command.teleport.temp: <green>Телепортация выполнена. Вы вернётесь на прежнее место через 30 секунд.</green>
+command.teleport.cover: <green>Телепортация выполнена. Через 30 секунд вы вернётесь туда, где были до первой временной телепортации.</green>
+command.teleport.back: <green>Вы вернулись на прежнее место.</green>
+command.teleport.failed: <red>Не удалось телепортироваться. Проверьте место назначения и ограничения сервера на телепортацию.</red>
+command.teleport.return_failed: <red>Не удалось вернуться на исходное место. Координаты сохранены. Если вы снова войдёте до перезапуска сервера, попытка возврата повторится.</red>
+command.teleport.busy: <yellow>Выполняется телепортация. Попробуйте чуть позже.</yellow>
+
+command.stats.spacing: <gray>, </gray>
+command.stats.content: '<white>{type} — сущностей: {count}</white>'
+command.stats.empty: <gray>Подходящих данных нет.</gray>
+command.stats.world: |-
+  <white>Мир <green>{world}</green>: загруженных чанков — {count}, из них принудительно загруженных — {force}.</white>
+  <aqua>Статистика сущностей:</aqua>
+  {entity}
+command.stats.entity: |-
+  <white>Распределение сущностей типа <yellow>{type}</yellow> по чанкам:</white>
+  {entity}
+command.stats.entity_locations: |-
+  <white>Координаты сущностей типа <yellow>{type}</yellow> в этом чанке:</white>
+  {entity}
+command.stats.entity_location: '<white>{type} — X: {x}, Y: {y}, Z: {z}</white>'
+
+command.usage.debug: <green>/eclean debug</green> <white>Включить или выключить отладочные сообщения</white>
+command.usage.reload: <green>/eclean reload</green> <white>Перезагрузить конфигурацию и языковые файлы</white>
+command.usage.trash: |-
+  <green>/eclean trash [open]</green> <white>Открыть общую корзину</white>
+  <green>/eclean trash stats</green> <white>Посмотреть количество предметов и оставшееся время</white>
+command.usage.players: <green>/eclean players</green> <white>Посмотреть игроков в сети и их координаты</white>
+command.usage.show: <green>/eclean show</green> <white>Открыть меню скоплений сущностей</white>
+command.usage.stats: |-
+  <green>/eclean stats [world]</green> <white>Посмотреть статистику сущностей и чанков в текущем или указанном мире</white>
+  <green>/eclean stats gui [world]</green> <white>Открыть меню статистики; для просмотра другого мира нужны права stats.world</white>
+command.usage.entity: |-
+  <green>/eclean entity [type] [world] [min-count]</green> <white>Посмотреть число сущностей по чанкам; выводятся только чанки с числом сущностей выше min-count (по умолчанию 0)</white>
+  <green>/eclean entity [type] [world] [chunk-x] [chunk-z]</green> <white>Посмотреть координаты сущностей в указанном чанке</white>
+command.usage.clean: |-
+  <green>/eclean clean [all|entity|drop|chunk] [world] [--preview]</green> <white>Запустить очистку; добавьте --preview, чтобы посмотреть результат без удаления сущностей</white>
+  <gray>Флаг --preview можно указать в любом месте после clean.</gray>
+  <green>/eclean clean trash [--preview]</green> <white>Очистить общую корзину; добавьте --preview, чтобы узнать число предметов, не очищая корзину</white>
+command.usage.status: |-
+  <green>/eclean status all</green> <white>Посмотреть статистику по всему серверу</white>
+  <green>/eclean status <world></green> <white>Посмотреть статистику указанного мира</white>
+command.usage.history: <green>/eclean history [amount]</green> <white>Посмотреть историю последних очисток</white>
+command.usage.top: |-
+  <green>/eclean top entity|chunk [amount] [world]</green> <white>Показать рейтинг типов сущностей или чанков по количеству сущностей. По умолчанию выводятся первые 10 позиций по всему серверу.</white>
+  <gray>Укажите количество от 1 до 100. Если указываете мир, сначала введите количество, например /eclean top entity 10 world.</gray>
+command.usage.teleport: '<green>/eclean tp <world> <x> <y> <z></green> <white>Телепортироваться на указанные координаты в выбранном мире</white>'
+command.usage.config: |-
+  <green>/eclean config show</green> <white>Посмотреть активный профиль конфигурации и пути к файлам</white>
+  <green>/eclean config validate</green> <white>Проверить конфигурацию и языковые файлы на ошибки</white>
+  <green>/eclean config diff</green> <white>Посмотреть ещё не применённые изменения в файлах</white>
+  <green>/eclean config effective [world]</green> <white>Посмотреть действующие правила и их источники</white>
+  <green>/eclean config profile normal|dev</green> <white>Сменить профиль конфигурации и сразу перезагрузить его</white>
+
+command.config.show: <gold>Профиль конфигурации EClean</gold>
+command.config.current: '<white>Текущий профиль: <yellow>{profile}</yellow></white>'
+command.config.normal_path: '<white>Файл конфигурации normal: <gray>{path}</gray></white>'
+command.config.dev_path: '<white>Папка конфигурации dev: <gray>{path}</gray></white>'
+command.config.switched: <green>Выбран профиль конфигурации <yellow>{profile}</yellow>. Конфигурация перезагружена.</green>
+command.config.already: <yellow>Профиль конфигурации {profile} уже используется.</yellow>
+command.config.invalid_profile: '<red>Неизвестный профиль конфигурации: {value}. Выберите normal или dev.</red>'
+command.config.valid: "<green>Конфигурация {profile} и языковые файлы прошли проверку. Это только проверка, изменения не применены.</green>"
+command.config.invalid: "<red>Конфигурация не прошла проверку: {reason}. Действующая конфигурация не изменена.</red>"
+command.config.diff: "<yellow>Различия между файлами и действующей конфигурацией: {changes}. Эти изменения ещё не применены.</yellow>"
+command.config.diff_none: <green>Файлы конфигурации совпадают с действующей конфигурацией.</green>
+command.config.diff_section: "<gold>{section}: - обозначает действующую конфигурацию, + — изменения в файле. Изменения вступят в силу после успешной перезагрузки.</gold>"
+command.config.effective: "<gold>Действующая конфигурация: профиль {profile}, ревизия {revision}, мир {world} (* — правила по умолчанию).</gold>"
+command.config.source: "<gray>Источник параметра {field}: {source}</gray>"
+command.config.source.enabled: '<gray>{field}: модуль должен быть включён, мир не должен подпадать под disabledWorlds, а значение {override} не должно быть false.</gray>'
+command.config.source.update: '<gray>{field}: и advanced.update.enabled, и устаревший параметр global.updateCheck должны иметь значение true.</gray>'
+command.config.source.type_rules: '<gray>{field}: typeRules[type] имеет приоритет над maxDistance; защищённые типы сущностей по-прежнему сохраняются.</gray>'
+command.config.line: "<white>{line}</white>"
+command.config.semantics: |-
+  <gray>normal и dev — независимые профили. При переключении настройки другого профиля не наследуются.</gray>
+  <gray>mode имеет приоритет над устаревшим blacklistMode: remove-matching удаляет подходящие под условия сущности, а keep-matching сохраняет их.</gray>
+  <gray>Правила защиты сущностей в скоплениях настраиваются отдельно. Ограничения количества применяются в порядке, заданном в конфигурации.</gray>
+  <gray>Пороги оповещений проверяются отдельно для каждого типа сущностей.</gray>
+
+update.available: "<yellow>Доступна новая версия: {latest}. Текущая версия: {current}. Скачать: {url}</yellow>"
+update.failed: "<yellow>Не удалось проверить обновления: {reason}. Следующая проверка запустится автоматически.</yellow>"
+update.rate_limited: "Достигнут лимит запросов к GitHub API"
+system.started: EClean Modern включён.
+system.stopped: EClean Modern выключен.
+system.config_rejected: Не удалось загрузить конфигурацию. Очистка и сбор предметов приостановлены. Исправьте файлы и выполните /eclean reload.
+
+diagnostic.error.range: 'Значение {field} должно быть в диапазоне от {min} до {max} включительно.'
+diagnostic.error.nonnegative: 'Значение {field} не может быть отрицательным.'
+diagnostic.error.distance: 'Значение {field} должно быть конечным неотрицательным расстоянием.'
+diagnostic.error.locale: 'Для {field} укажите код языка, а не путь к файлу.'
+diagnostic.error.cron: 'Недопустимое выражение Quartz в cleanup.cron: {reason}'
+diagnostic.error.cron_conflict: 'Нельзя использовать perWorld.intervalSeconds вместе с cleanup.cron.'
+diagnostic.error.blank_world: 'В perWorld.worlds указано пустое имя мира.'
+diagnostic.error.menu_color: 'Каждый цвет в advanced.menu должен быть задан одним цветовым тегом MiniMessage.'
+diagnostic.error.missing_file: 'Отсутствует обязательный файл: {file}.'
+diagnostic.error.empty_file: 'Файл {file} пуст.'
+diagnostic.error.yaml: 'Не удалось прочитать YAML в файле {file}: {reason}'

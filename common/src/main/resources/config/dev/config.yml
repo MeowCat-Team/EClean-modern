@@ -6,6 +6,7 @@
 # ============================================
 
 debug: false
+# 控制台和未匹配到翻译的玩家使用此语言。其他玩家自动使用 Minecraft 客户端语言。
 language: zh_cn
 # debug 相同消息合并输出的时间窗口(毫秒)，避免刷屏
 debugCooldownMillis: 1000

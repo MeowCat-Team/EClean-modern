@@ -1,8 +1,8 @@
 package org.meowcat.eclean.paper.adapt
 
-import net.kyori.adventure.audience.Audience
 import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
+import org.bukkit.entity.Player
 import org.bukkit.event.HandlerList
 import org.bukkit.event.Listener
 import org.bukkit.permissions.Permission
@@ -15,6 +15,8 @@ import org.meowcat.eclean.common.api.MessageSender
 import org.meowcat.eclean.common.api.PermissionService
 import org.meowcat.eclean.common.api.PlayerProvider
 import org.meowcat.eclean.common.api.ServerInfo
+import org.meowcat.eclean.platform.captureLocale
+import org.meowcat.eclean.platform.onOwnerThread
 import java.util.UUID
 import java.util.logging.Logger
 
@@ -52,22 +54,35 @@ class PaperPermissionService : PermissionService {
 }
 
 class PaperMessageSender(private val logger: Logger = Bukkit.getLogger()) : MessageSender {
-    override fun sendPlayer(playerId: String, component: Component) {
-        val player = runCatching { UUID.fromString(playerId) }.getOrNull()?.let { Bukkit.getPlayer(it) } ?: return
-        (player as Audience).sendMessage(component)
-    }
+    override fun sendPlayer(playerId: String, component: Component) = sendPlayerLocalized(playerId) { component }
 
     override fun sendConsole(component: Component) {
-        (Bukkit.getConsoleSender() as Audience).sendMessage(component)
+        Bukkit.getConsoleSender().sendMessage(component)
     }
 
     override fun sendCommandSender(senderId: String, component: Component) {
-        val player = runCatching { UUID.fromString(senderId) }.getOrNull()?.let { Bukkit.getPlayer(it) }
-        if (player == null) sendConsole(component) else (player as Audience).sendMessage(component)
+        val id = runCatching { UUID.fromString(senderId) }.getOrNull()
+        if (id == null) sendConsole(component) else Bukkit.getPlayer(id)?.let { sendTo(it) { component } }
     }
 
-    override fun broadcast(component: Component) {
-        try { Bukkit.getServer().sendMessage(component) }
-        catch (error: Exception) { logger.warning("Cleanup notification failed: ${error.message}") }
+    override fun broadcast(component: Component) = broadcastLocalized { component }
+
+    override fun sendPlayerLocalized(playerId: String, render: (String?) -> Component?) {
+        val player = runCatching { UUID.fromString(playerId) }.getOrNull()?.let { Bukkit.getPlayer(it) } ?: return
+        sendTo(player, render)
+    }
+
+    override fun broadcastLocalized(render: (String?) -> Component?) {
+        attempt { render(null)?.let(::sendConsole) }
+        Bukkit.getOnlinePlayers().forEach { sendTo(it, render) }
+    }
+
+    private fun sendTo(player: Player, render: (String?) -> Component?) = player.onOwnerThread {
+        if (player.isOnline) attempt { render(player.captureLocale())?.let(player::sendMessage) }
+    }
+
+    private inline fun attempt(action: () -> Unit) {
+        try { action() }
+        catch (error: Exception) { logger.log(java.util.logging.Level.WARNING, error.toString(), error) }
     }
 }

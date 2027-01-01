@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Minecraft 26.4**: add Fabric and NeoForge (Beta) server builds. Older variants remain available. Fabric requires Loader 0.20.1 or newer and Fabric API for your Minecraft version.
 - **Paper**: extend the tested range to 1.21.5–26.4. The tested 26.4 build is 65 (Alpha).
+- **Player languages**: commands, menus, and announcements follow each player's Minecraft language, with 10 bundled translations. The console keeps the configured server language.
 
 ### Fixed
 

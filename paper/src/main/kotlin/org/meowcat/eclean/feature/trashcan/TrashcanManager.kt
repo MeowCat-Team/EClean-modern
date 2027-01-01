@@ -6,10 +6,11 @@ import org.bukkit.inventory.ItemStack
 import org.meowcat.eclean.app.MessageService
 import org.meowcat.eclean.command.PermissionNode
 import org.meowcat.eclean.command.hasPermission
-import org.meowcat.eclean.lang.MLang
 import org.meowcat.eclean.menu.MenuManager
 import org.meowcat.eclean.menu.trashcan.TrashcanMenu
 import org.meowcat.eclean.platform.Schedulers
+import org.meowcat.eclean.platform.captureLocale
+import org.meowcat.eclean.platform.onOwnerThread
 import java.util.concurrent.atomic.AtomicBoolean
 
 class TrashcanManager(
@@ -21,12 +22,12 @@ class TrashcanManager(
 ) {
     private val collectionRefreshPending = AtomicBoolean(false)
 
-    fun open(player: Player) {
-        MenuManager.openMenu(TrashcanMenu(store, this), player)
+    fun open(player: Player) = player.onOwnerThread {
+        if (player.isOnline) MenuManager.openMenu(TrashcanMenu(store, this, player.captureLocale()), player)
     }
 
     fun collectStacks(items: Collection<ItemStack>) {
-        messages.debug { "收集 ${items.size} 组物品到垃圾桶" }
+        messages.debug("debug.trash_collected", "count" to items.size)
         store.addAll(items)
         notifyCollection()
     }
@@ -67,9 +68,9 @@ class TrashcanManager(
     fun stats(): List<TrashcanEntry> = store.getEntries()
 
     fun clearAll(): Long {
-        messages.debug { "清空垃圾桶" }
+        messages.debug("debug.trash_cleared")
         val removed = store.clear()
-        runCatching { notifyAdmins(MLang["command.trash_clean_done"]) }
+        runCatching { notifyAdmins() }
         runCatching { refreshOpenMenus() }
         return removed
     }
@@ -79,10 +80,12 @@ class TrashcanManager(
         MenuManager.refreshTrashcanMenus()
     }
 
-    private fun notifyAdmins(message: String) {
+    private fun notifyAdmins() {
         for (player in Bukkit.getOnlinePlayers()) {
-            if (player.hasPermission(PermissionNode.ALERTS)) {
-                messages.send(player, message)
+            player.onOwnerThread {
+                if (player.isOnline && player.hasPermission(PermissionNode.ALERTS)) {
+                    messages.sendKey(player, "command.trash_clean_done")
+                }
             }
         }
     }

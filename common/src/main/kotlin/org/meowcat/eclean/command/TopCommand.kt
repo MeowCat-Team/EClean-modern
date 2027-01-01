@@ -4,6 +4,7 @@ import org.meowcat.eclean.common.api.CommonCommandSender
 import org.meowcat.eclean.feature.stats.WorldStatsProvider
 import org.meowcat.eclean.feature.stats.WorldStatsResult
 import org.meowcat.eclean.util.miniMessage
+import org.meowcat.eclean.util.richText
 
 /**
  * Platform-agnostic `/eclean top` command handler.
@@ -19,15 +20,16 @@ fun topCommandHandler(
         }
         val sub = args[1].lowercase()
         // Fixed positions: [amount] [world]. Numeric world names are unambiguous in position 4.
-        val rawLimit = args.getOrNull(2)?.toIntOrNull() ?: if (args.size == 2) 10 else -1
+        val rawLimit = args.getOrNull(2)
+        val limit = if (rawLimit == null) 10 else rawLimit.toIntOrNull()
         val world = args.getOrNull(3)
         if (world != null && !worldStatsProvider.worldExists(world)) {
             sender.sendMessage(miniMessage.deserialize(messageProvider.get("command.invalid.world", "world" to world)))
             return true
         }
-        if (rawLimit !in 1..100) {
+        if (limit == null || limit !in 1..100) {
             sender.sendMessage(
-                miniMessage.deserialize(messageProvider.get("command.invalid.number", "number" to rawLimit))
+                miniMessage.deserialize(messageProvider.get("command.invalid.number", "number" to rawLimit.orEmpty()))
             )
             return true
         }
@@ -49,7 +51,7 @@ fun topCommandHandler(
                             merged[type] = (merged[type] ?: 0) + count
                         }
                     }
-                    sendTop(sender, messageProvider, "entity", merged.entries.sortedByDescending { it.value }.take(rawLimit)) { (index, entry) ->
+                    sendTop(sender, messageProvider, "command.top.type.entity", merged.entries.sortedByDescending { it.value }.take(limit)) { (index, entry) ->
                         messageProvider.get(
                             "command.top_entity",
                             "rank" to index + 1,
@@ -76,7 +78,7 @@ fun topCommandHandler(
                         sender.sendMessage(miniMessage.deserialize(messageProvider.get("command.stats_collect_failed")))
                         return@collectChunkTotals
                     }
-                    sendTop(sender, messageProvider, "chunk", totals.take(rawLimit)) { (index, total) ->
+                    sendTop(sender, messageProvider, "command.top.type.chunk", totals.take(limit)) { (index, total) ->
                         messageProvider.get(
                             "command.top_chunk",
                             "rank" to index + 1,
@@ -100,7 +102,7 @@ fun topCommandHandler(
 private fun <T> sendTop(
     sender: CommonCommandSender,
     messageProvider: MessageProvider,
-    type: String,
+    typeKey: String,
     entries: List<T>,
     line: (IndexedValue<T>) -> String,
 ) {
@@ -109,7 +111,7 @@ private fun <T> sendTop(
         return
     }
     sender.sendMessage(
-        miniMessage.deserialize(messageProvider.get("command.top_header", "type" to type))
+        miniMessage.deserialize(messageProvider.get("command.top_header", "type" to messageProvider.get(typeKey).richText()))
     )
     entries.forEachIndexed { index, entry ->
         sender.sendMessage(miniMessage.deserialize(line(IndexedValue(index, entry))))

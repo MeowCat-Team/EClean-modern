@@ -15,7 +15,7 @@ internal enum class MenuClick { LEFT, RIGHT, SHIFT_LEFT }
 
 internal interface ModScreen {
     val rows: Int get() = 6
-    fun title(): String
+    fun title(text: ModMenuText): String
     fun allowed(player: ServerPlayer): Boolean
     fun render(menu: ModNativeMenu)
     fun click(menu: ModNativeMenu, player: ServerPlayer, slot: Int, click: MenuClick)
@@ -29,6 +29,7 @@ internal class ModNativeMenu(
     val owner: UUID,
     private val manager: ModMenuManager,
     val screen: ModScreen,
+    val text: ModMenuText,
 ) : AbstractContainerMenu(if (screen.rows == 3) MenuType.GENERIC_9x3 else MenuType.GENERIC_9x6, id) {
     private val display = SimpleContainer(screen.rows * 9)
     val displaySize: Int get() = display.containerSize

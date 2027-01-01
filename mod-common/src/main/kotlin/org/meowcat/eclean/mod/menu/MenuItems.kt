@@ -47,14 +47,15 @@ internal fun ModMenuManager.footer(menu: ModNativeMenu) {
     for (slot in 45..53) menu.setIcon(slot, icon(background, " "))
 }
 
-internal fun ModMenuManager.pageIcon(pager: PagerState, next: Boolean, totalPages: Int, family: String): ItemStack =
-    pageIcon(pager, next, totalPages, family, if (next) pager.hasNext else pager.hasPrev, if (next) "next" else "prev")
-
-private fun ModMenuManager.pageIcon(
-    pager: PagerState, next: Boolean, totalPages: Int, family: String, available: Boolean, direction: String,
-): ItemStack = icon(
-    if (available) Items.ARROW else nativeMenuItem("gray_dye"),
-    language["menu.$family.$direction.name"],
-    language["menu.page.position", "page" to pager.page + 1, "pages" to maxOf(1, totalPages)] + "\n\n" +
-        language[if (available) "menu.$family.$direction.lore" else if (next) "menu.page.last" else "menu.page.first"],
-)
+internal fun ModMenuManager.pageIcon(
+    text: ModMenuText, pager: PagerState, next: Boolean, totalPages: Int, family: String,
+): ItemStack {
+    val available = if (next) pager.hasNext else pager.hasPrev
+    val direction = if (next) "next" else "prev"
+    return icon(
+        if (available) Items.ARROW else nativeMenuItem("gray_dye"),
+        text["menu.$family.$direction.name"],
+        text["menu.page.position", "page" to pager.page + 1, "pages" to maxOf(1, totalPages)] + "\n\n" +
+            text[if (available) "menu.$family.$direction.lore" else if (next) "menu.page.last" else "menu.page.first"],
+    )
+}

@@ -43,4 +43,24 @@ class ConfigCommandHandlerTest {
         handler.handle(Sender(true), arrayOf("config", "effective", "missing"))
         assertEquals("command.invalid.world", feedback.single())
     }
+
+    @Test fun `effective configuration sends prose keys separately from literal paths`() {
+        val directory = Files.createTempDirectory("eclean-effective-command")
+        val configuration = ConfigurationManager(
+            ConfigLoader(directory = { directory.toFile() }), LanguageManager(directory),
+            activate = {}, deactivate = {}, onLoadFailure = { throw it },
+        )
+        val feedback = mutableListOf<Pair<String, List<Pair<String, Any>>>>()
+        val handler = ConfigCommandHandler(
+            configuration = configuration, worldExists = { true }, normalPath = { "" }, devPath = { "" },
+            inspect = {}, reload = {}, feedback = { key, args -> feedback += key to args },
+        )
+        handler.handle(Sender(true), arrayOf("config", "effective", "world:id"))
+        assertTrue("command.config.source.enabled" to listOf(
+            "field" to "enabled", "override" to "perWorld.worlds.world:id.enabled",
+        ) in feedback)
+        assertTrue("command.config.source.update" to listOf("field" to "update.enabled") in feedback)
+        assertTrue("command.config.source.type_rules" to listOf("field" to "typeRules") in feedback)
+        assertTrue("command.config.source" to listOf("field" to "intervalSeconds", "source" to "cleanup.intervalSeconds") in feedback)
+    }
 }

@@ -17,8 +17,9 @@ class StatsAlertService(
     private val permissionService: PermissionService,
     private val messageSender: MessageSender,
     private val config: () -> ConfigBundle,
-    private val prefixProvider: () -> String,
-    private val messageProvider: (String) -> String,
+    private val prefixProvider: (String?) -> String,
+    private val messageProvider: (String?, String) -> String,
+    private val entityName: (String) -> Any = { it },
 ) {
     private var task: ScheduledTask? = null
     @Volatile private var generation = 0L
@@ -43,19 +44,20 @@ class StatsAlertService(
         if (!settings.alertEnabled) return
         statistics.collectAllWorldStats { results ->
             if (token != generation || results == null) return@collectAllWorldStats
+            val receivers = serverInfo.onlinePlayerIds
             results.forEach { (worldName, result) ->
                 result.entityCounts
                     .filter { it.value >= settings.alertEntityThreshold }
                     .forEach { (type, count) ->
-                        val message = messageProvider("cleanup.alert.entity").placeholder(
-                            "world" to worldName, "type" to type, "count" to count,
-                        )
-                        val component = miniMessage.deserialize("${prefixProvider()} $message")
-                        serverInfo.onlinePlayerIds.forEach { playerId ->
-                            scheduler.runForEntity(playerId) {
-                                if (token == generation && permissionService.hasPermission(playerId, "eclean.alerts")) {
-                                    messageSender.sendPlayer(playerId, component)
+                        receivers.forEach { playerId ->
+                            messageSender.sendPlayerLocalized(playerId) { locale ->
+                                if (token != generation || !permissionService.hasPermission(playerId, "eclean.alerts")) {
+                                    return@sendPlayerLocalized null
                                 }
+                                val message = messageProvider(locale, "cleanup.alert.entity").placeholder(
+                                    "world" to worldName, "type" to entityName(type), "count" to count,
+                                )
+                                miniMessage.deserialize("${prefixProvider(locale)} $message")
                             }
                         }
                     }

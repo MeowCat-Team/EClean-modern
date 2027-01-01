@@ -33,13 +33,13 @@ open class EClean : JavaPlugin {
         services.commonPlatform.eventBus.register(DespawnListener)
         services.commonPlatform.eventBus.register(MenuManager)
         services.commonPlatform.eventBus.register(LegacyTrashSearchScreen)
-        services.messages.info("EClean-Modern enabled. Author: 404E")
+        services.messages.info(MLang["system.started"])
     }
 
     override fun onDisable() {
         services.shutdown()
         MenuManager.shutdown()
-        services.messages.info("EClean-Modern disabled")
+        services.messages.info(MLang["system.stopped"])
     }
 }
 

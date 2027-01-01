@@ -15,6 +15,7 @@ import org.meowcat.eclean.feature.cleanup.chunk.DenseShowService
 import org.meowcat.eclean.feature.stats.StatsMenuService
 import org.meowcat.eclean.feature.stats.WorldStatsProvider
 import org.meowcat.eclean.lang.LanguageManager
+import org.meowcat.eclean.mod.platform.ecleanLocale
 import org.meowcat.eclean.platform.execution.ChunkRef
 import org.meowcat.eclean.ui.menuText
 import java.util.UUID
@@ -22,18 +23,22 @@ import java.util.concurrent.ConcurrentHashMap
 
 data class ModDenseEntry(val chunk: ChunkRef, val type: String, val count: Int)
 
+/** One locale for a menu or dialog render, captured before handing control to Minecraft. */
+internal class ModMenuText(private val language: LanguageManager, private val locale: String?) {
+    operator fun get(key: String, vararg arguments: Pair<String, Any?>): String = language.getFor(locale, key, *arguments)
+}
+
 /** Native chest menus use the vanilla container protocol on both loaders. */
 class ModMenuManager(
     internal val server: MinecraftServer,
     internal val config: () -> ConfigBundle,
-    internal val language: LanguageManager,
+    private val language: LanguageManager,
     internal val scheduler: Scheduler,
     internal val trashcan: ModTrashcanService,
     internal val stats: WorldStatsProvider,
     internal val denseCleanup: DenseCleanupService,
     internal val permission: (ServerPlayer, PermissionNode) -> Boolean,
     private val text: (String) -> Component,
-    internal val entityName: (String) -> String,
     private val scanDense: ((List<ModDenseEntry>) -> Unit) -> Unit,
     internal val teleportChunk: (ServerPlayer, ChunkRef, Boolean) -> Unit,
     internal val inspectEntity: (ServerPlayer, String, String) -> Unit,
@@ -42,9 +47,10 @@ class ModMenuManager(
     private val searches = ModTrashSearch(this)
     @Volatile private var active = true
 
+    internal fun viewerText(player: ServerPlayer): ModMenuText = ModMenuText(language, player.ecleanLocale())
     internal fun component(markup: String): Component = text(menuText(markup, config().advanced.menu))
     internal fun message(player: ServerPlayer, key: String, vararg arguments: Pair<String, Any?>) {
-        player.sendSystemMessage(component(language.get(key, *arguments)))
+        player.sendSystemMessage(component(viewerText(player).get(key, *arguments)))
     }
 
     fun openTrash(player: ServerPlayer) = openScreen(player, TrashcanScreen(this))
@@ -91,10 +97,11 @@ class ModMenuManager(
             return
         }
         searches.remove(player.uuid)
+        val viewerText = viewerText(player)
         var created: ModNativeMenu? = null
         val opened = player.openMenu(SimpleMenuProvider({ id, inventory, _ ->
-            ModNativeMenu(id, inventory, player.uuid, this, screen).also { created = it }
-        }, component(screen.title())))
+            ModNativeMenu(id, inventory, player.uuid, this, screen, viewerText).also { created = it }
+        }, component(screen.title(viewerText))))
         if (opened.isPresent) created?.let { openMenus[player.uuid] = it }
     }
 

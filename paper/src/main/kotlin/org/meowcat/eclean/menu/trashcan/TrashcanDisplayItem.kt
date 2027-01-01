@@ -4,12 +4,14 @@ import org.bukkit.inventory.ItemStack
 import org.meowcat.eclean.config.Config
 import org.meowcat.eclean.feature.trashcan.TrashcanEntry
 import org.meowcat.eclean.lang.MLang
+import org.meowcat.eclean.lang.PaperLanguage
 import org.meowcat.eclean.ui.UiDisplayable
 import org.meowcat.eclean.ui.editItemMeta
 import org.meowcat.eclean.util.miniMessage
 
 class TrashcanDisplayItem(
     val entry: TrashcanEntry,
+    private val text: PaperLanguage = MLang.forLocale(null),
 ) : UiDisplayable {
     override var needUpdate = true
     override lateinit var item: ItemStack
@@ -23,7 +25,7 @@ class TrashcanDisplayItem(
         val existingLore = lore() ?: mutableListOf()
         val newLines = mutableListOf<String>().apply {
             addAll(
-                MLang.get("menu.trashcan.item.lore", "amount" to entry.count)
+                text["menu.trashcan.item.lore", "amount" to entry.count]
                     .removeSuffix("\n")
                     .lines()
             )
@@ -31,7 +33,7 @@ class TrashcanDisplayItem(
                 .takeIf { it != Long.MAX_VALUE }
                 ?.let { maxOf(0, (it - System.currentTimeMillis()) / 1000) }
             if (remainingSeconds != null && Config.current.trashcan.stacking.showRemainingTimeInLore) {
-                add(MLang.get("menu.trashcan.item.expire", "expire" to org.meowcat.eclean.util.RichText(MLang.duration(remainingSeconds))))
+                add(text["menu.trashcan.item.expire", "expire" to org.meowcat.eclean.util.RichText(text.duration(remainingSeconds))])
             }
         }
         existingLore.addAll(newLines.map { miniMessage.deserialize(org.meowcat.eclean.ui.menuText(it)) })

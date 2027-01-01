@@ -2,6 +2,7 @@ package org.meowcat.eclean.command
 
 import org.meowcat.eclean.common.api.CommonCommandSender
 import org.meowcat.eclean.config.ConfigurationManager
+import org.meowcat.eclean.config.ConfigurationSource
 import org.meowcat.eclean.config.effective
 import org.meowcat.eclean.config.model.ConfigProfile
 import org.meowcat.eclean.config.sections
@@ -45,7 +46,13 @@ class ConfigCommandHandler(
             "world" to (world ?: "*"), "revision" to configuration.revision)
         send("command.config.semantics")
         effective?.sources?.forEach { (field, source) ->
-            send("command.config.source", "field" to field, "source" to source)
+            when (source) {
+                is ConfigurationSource.Path -> send("command.config.source", "field" to field, "source" to source.value)
+                is ConfigurationSource.ModuleEnabled -> send("command.config.source.enabled", "field" to field,
+                    "override" to source.worldOverridePath)
+                ConfigurationSource.UpdateEnabled -> send("command.config.source.update", "field" to field)
+                ConfigurationSource.TypeRules -> send("command.config.source.type_rules", "field" to field)
+            }
         }
         (effective?.bundle ?: current).sections().forEach { (section, yaml) ->
             send("command.config.line", "line" to "[${section.displayName}]")

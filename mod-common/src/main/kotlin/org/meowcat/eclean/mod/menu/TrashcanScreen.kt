@@ -26,7 +26,7 @@ internal class TrashcanScreen(private val manager: ModMenuManager) : ModScreen {
     var searchQuery: String = ""
         private set
 
-    override fun title(): String = manager.language["menu.trashcan.title"]
+    override fun title(text: ModMenuText): String = text["menu.trashcan.title"]
     override fun allowed(player: ServerPlayer): Boolean =
         manager.trashcan.enabled && manager.permission(player, PermissionNode.TRASH_OPEN)
 
@@ -70,32 +70,33 @@ internal class TrashcanScreen(private val manager: ModMenuManager) : ModScreen {
     }
 
     override fun render(menu: ModNativeMenu) {
+        val text = menu.text
         rebuild()
         menu.clearIcons()
         for (index in pager.firstIndex() until pager.lastIndex()) {
             val entry = entries[index]
-            var lore = manager.language["menu.trashcan.item.lore", "amount" to entry.count]
+            var lore = text["menu.trashcan.item.lore", "amount" to entry.count]
             if (entry.deadline != Long.MAX_VALUE && manager.config().trashcan.stacking.showRemainingTimeInLore) {
                 val seconds = maxOf(0, (entry.deadline - System.currentTimeMillis()) / 1000)
-                val duration = manager.language["common.duration", "hours" to seconds / 3600,
+                val duration = text["common.duration", "hours" to seconds / 3600,
                     "minutes" to seconds % 3600 / 60, "seconds" to seconds % 60]
-                lore += "\n" + manager.language["menu.trashcan.item.expire", "expire" to RichText(duration)]
+                lore += "\n" + text["menu.trashcan.item.expire", "expire" to RichText(duration)]
             }
             menu.setIcon(index - pager.firstIndex(), manager.decorate(entry.prototype, lore))
         }
         if (entries.isEmpty()) menu.setIcon(22, manager.icon(Items.BARRIER,
-            manager.language["menu.trashcan.empty.name"], manager.language["menu.trashcan.empty.lore"]))
+            text["menu.trashcan.empty.name"], text["menu.trashcan.empty.lore"]))
         manager.footer(menu)
         val pages = maxOf(1, (entries.size + 44) / 45)
-        menu.setIcon(45, manager.pageIcon(pager, false, pages, "trashcan"))
-        menu.setIcon(53, manager.pageIcon(pager, true, pages, "trashcan"))
-        menu.setIcon(47, manager.icon(Items.HOPPER, manager.language["menu.trashcan.category.name"],
-            manager.language["menu.trashcan.category.lore", "category" to RichText(manager.language["menu.trashcan.category.${category.key}"])]))
-        menu.setIcon(49, manager.icon(Items.COMPARATOR, manager.language["menu.trashcan.sort.name"],
-            manager.language["menu.trashcan.sort.lore", "sort" to RichText(manager.language["menu.trashcan.sort.${sort.key}"])]))
-        menu.setIcon(51, manager.icon(Items.COMPASS, manager.language["menu.trashcan.search.name"],
-            filterId?.let { manager.language["menu.trashcan.search.dialog.active", "query" to it] }
-                ?: manager.language["menu.trashcan.search.dialog.lore"]))
+        menu.setIcon(45, manager.pageIcon(text, pager, false, pages, "trashcan"))
+        menu.setIcon(53, manager.pageIcon(text, pager, true, pages, "trashcan"))
+        menu.setIcon(47, manager.icon(Items.HOPPER, text["menu.trashcan.category.name"],
+            text["menu.trashcan.category.lore", "category" to RichText(text["menu.trashcan.category.${category.key}"])]))
+        menu.setIcon(49, manager.icon(Items.COMPARATOR, text["menu.trashcan.sort.name"],
+            text["menu.trashcan.sort.lore", "sort" to RichText(text["menu.trashcan.sort.${sort.key}"])]))
+        menu.setIcon(51, manager.icon(Items.COMPASS, text["menu.trashcan.search.name"],
+            filterId?.let { text["menu.trashcan.search.dialog.active", "query" to it] }
+                ?: text["menu.trashcan.search.dialog.lore"]))
     }
 
     override fun click(menu: ModNativeMenu, player: ServerPlayer, slot: Int, click: MenuClick) {

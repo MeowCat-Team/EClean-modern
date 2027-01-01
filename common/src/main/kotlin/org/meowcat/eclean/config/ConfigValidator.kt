@@ -3,45 +3,65 @@ package org.meowcat.eclean.config
 import com.cronutils.model.CronType
 import com.cronutils.model.definition.CronDefinitionBuilder
 import com.cronutils.parser.CronParser
+import org.meowcat.eclean.lang.LanguageManager
 
 /** Reject ambiguous or unsafe values before any runtime state is changed. */
 object ConfigValidator {
     fun validate(bundle: ConfigBundle): ConfigBundle = (if (bundle.cleanup.cron?.isBlank() == true)
         bundle.copy(cleanup = bundle.cleanup.copy(cron = null)) else bundle).also { c ->
-        fun positive(path: String, value: Long) = require(value in 1..(Long.MAX_VALUE / 2000)) { "$path must be positive and leave room for a millisecond deadline" }
-        fun distance(path: String, value: Double?) = require(value == null || value.isFinite() && value >= 0) { "$path must be a finite non-negative distance" }
-        require(Regex("[a-zA-Z][a-zA-Z0-9_-]{1,31}").matches(c.global.language)) { "global.language must be a locale name, not a path" }
-        require(c.global.debugCooldownMillis >= 0) { "global.debugCooldownMillis must be non-negative" }
+        fun range(path: String, value: Long, min: Long, max: Long) {
+            if (value !in min..max) invalid("diagnostic.error.range", "$path must be between $min and $max",
+                "field" to path, "min" to min, "max" to max)
+        }
+        fun positive(path: String, value: Long) = range(path, value, 1, Long.MAX_VALUE / 2000)
+        fun distance(path: String, value: Double?) {
+            if (value != null && (!value.isFinite() || value < 0)) {
+                invalid("diagnostic.error.distance", "$path must be a finite non-negative distance", "field" to path)
+            }
+        }
+        fun nonnegative(path: String, value: Long) {
+            if (value < 0) invalid("diagnostic.error.nonnegative", "$path must be non-negative", "field" to path)
+        }
+        if (LanguageManager.normalizeLocale(c.global.language) == null) {
+            invalid("diagnostic.error.locale", "global.language must be a locale name, not a path", "field" to "global.language")
+        }
+        nonnegative("global.debugCooldownMillis", c.global.debugCooldownMillis)
         positive("cleanup.intervalSeconds", c.cleanup.intervalSeconds)
         positive("cleanup.alertCheckIntervalSeconds", c.cleanup.alertCheckIntervalSeconds)
-        require(c.cleanup.alertEntityThreshold >= 0) { "cleanup.alertEntityThreshold must be non-negative" }
+        nonnegative("cleanup.alertEntityThreshold", c.cleanup.alertEntityThreshold.toLong())
         c.cleanup.cron?.let { expression ->
-            require(expression.isNotBlank()) { "cleanup.cron must be null or a Quartz expression" }
             try { CronParser(CronDefinitionBuilder.instanceDefinitionFor(CronType.QUARTZ)).parse(expression).validate() }
-            catch (error: Exception) { throw IllegalArgumentException("cleanup.cron: ${error.message}", error) }
-            require(c.perWorld.worlds.values.none { it.intervalSeconds != null }) { "perWorld.intervalSeconds cannot be combined with cleanup.cron" }
+            catch (error: Exception) { throw ConfigurationDiagnostic("diagnostic.error.cron",
+                listOf("reason" to (error.message ?: error.javaClass.simpleName)),
+                "cleanup.cron: ${error.message}", error) }
+            if (c.perWorld.worlds.values.any { it.intervalSeconds != null }) {
+                invalid("diagnostic.error.cron_conflict", "perWorld.intervalSeconds cannot be combined with cleanup.cron")
+            }
         }
         distance("drop.maxDistance", c.drop.maxDistance)
         distance("living.maxDistance", c.living.maxDistance)
         c.drop.typeRules.forEach { (type, rule) -> distance("drop.typeRules.$type.maxDistance", rule.maxDistance) }
         c.living.typeRules.forEach { (type, rule) -> distance("living.typeRules.$type.maxDistance", rule.maxDistance) }
-        require(c.chunkDensity.alertThreshold >= 0) { "chunkDensity.alertThreshold must be non-negative" }
-        c.chunkDensity.entityLimits.forEach { (pattern, limit) -> require(limit >= 0) { "chunkDensity.entityLimits.$pattern must be non-negative" } }
+        nonnegative("chunkDensity.alertThreshold", c.chunkDensity.alertThreshold.toLong())
+        c.chunkDensity.entityLimits.forEach { (pattern, limit) -> nonnegative("chunkDensity.entityLimits.$pattern", limit.toLong()) }
         c.trashcan.clearIntervalSeconds?.let { positive("trashcan.clearIntervalSeconds", it) }
         c.perWorld.worlds.forEach { (name, rule) ->
-            require(name.isNotBlank()) { "perWorld.worlds contains a blank world name" }
+            if (name.isBlank()) invalid("diagnostic.error.blank_world", "perWorld.worlds contains a blank world name")
             rule.intervalSeconds?.let { positive("perWorld.$name.intervalSeconds", it) }
             distance("perWorld.$name.dropMaxDistance", rule.dropMaxDistance)
             distance("perWorld.$name.livingMaxDistance", rule.livingMaxDistance)
         }
         val scheduler = c.advanced.scheduler
-        require(scheduler.chunkScanBatchSize in 1..1000) { "advanced.scheduler.chunkScanBatchSize must be between 1 and 1000" }
-        require(scheduler.chunkScanIntervalTicks in 1..1200) { "advanced.scheduler.chunkScanIntervalTicks must be between 1 and 1200" }
-        require(scheduler.cleanupTickIntervalTicks in 1..1200) { "advanced.scheduler.cleanupTickIntervalTicks must be between 1 and 1200" }
-        require(scheduler.trashcanTickIntervalTicks in 1..1200) { "advanced.scheduler.trashcanTickIntervalTicks must be between 1 and 1200" }
+        range("advanced.scheduler.chunkScanBatchSize", scheduler.chunkScanBatchSize.toLong(), 1, 1000)
+        range("advanced.scheduler.chunkScanIntervalTicks", scheduler.chunkScanIntervalTicks, 1, 1200)
+        range("advanced.scheduler.cleanupTickIntervalTicks", scheduler.cleanupTickIntervalTicks, 1, 1200)
+        range("advanced.scheduler.trashcanTickIntervalTicks", scheduler.trashcanTickIntervalTicks, 1, 1200)
         val color = Regex("<(?:#[0-9a-fA-F]{6}|black|dark_blue|dark_green|dark_aqua|dark_red|dark_purple|gold|gray|dark_gray|blue|green|aqua|red|light_purple|yellow|white)>")
         listOf(c.advanced.menu.primaryColor, c.advanced.menu.secondaryColor, c.advanced.menu.accentColor).forEach {
-            require(color.matches(it)) { "advanced.menu colors must be a single MiniMessage color tag" }
+            if (!color.matches(it)) invalid("diagnostic.error.menu_color", "advanced.menu colors must be a single MiniMessage color tag")
         }
     }
+
+    private fun invalid(key: String, detail: String, vararg values: Pair<String, Any?>): Nothing =
+        throw ConfigurationDiagnostic(key, values.toList(), detail)
 }

@@ -7,6 +7,7 @@ import org.meowcat.eclean.command.PermissionNode
 import org.meowcat.eclean.common.ui.PagerState
 import org.meowcat.eclean.feature.cleanup.CleanupContext
 import org.meowcat.eclean.feature.cleanup.chunk.DenseCleanupPlan
+import org.meowcat.eclean.mod.modEntityName
 import org.meowcat.eclean.platform.execution.ChunkRef
 import org.meowcat.eclean.platform.execution.info
 import org.meowcat.eclean.util.RichText
@@ -20,30 +21,31 @@ internal class DenseScreen(
     private var temporary = false
     private var previewPending = false
 
-    override fun title(): String = manager.language["menu.dense.title"]
+    override fun title(text: ModMenuText): String = text["menu.dense.title"]
     override fun allowed(player: ServerPlayer): Boolean = manager.permission(player, PermissionNode.SHOW)
 
     override fun render(menu: ModNativeMenu) {
+        val text = menu.text
         pager.clampPage()
         menu.clearIcons()
         for (index in pager.firstIndex() until pager.lastIndex()) {
             val entry = entries[index]
             val arguments = arrayOf<Pair<String, Any?>>(
-                "type" to RichText(manager.entityName(entry.type)), "amount" to entry.count,
+                "type" to modEntityName(entry.type), "amount" to entry.count,
                 "chunk" to "${entry.chunk.world} (${entry.chunk.info()})",
             )
             menu.setIcon(index - pager.firstIndex(), manager.icon(
                 WOOLS[Math.floorMod(entry.type.hashCode(), WOOLS.size)],
-                manager.language.get("menu.dense.item.name", *arguments),
-                manager.language.get("menu.dense.item.lore", *arguments),
+                text.get("menu.dense.item.name", *arguments),
+                text.get("menu.dense.item.lore", *arguments),
             ))
         }
         manager.footer(menu)
         val pages = maxOf(1, (entries.size + 44) / 45)
-        menu.setIcon(47, manager.pageIcon(pager, false, pages, "dense"))
-        menu.setIcon(51, manager.pageIcon(pager, true, pages, "dense"))
-        menu.setIcon(49, manager.icon(Items.PAPER, manager.language["menu.dense.temp.name"],
-            manager.language["menu.dense.temp.lore", "status" to RichText(manager.language["menu.dense.temp.status.$temporary"])])
+        menu.setIcon(47, manager.pageIcon(text, pager, false, pages, "dense"))
+        menu.setIcon(51, manager.pageIcon(text, pager, true, pages, "dense"))
+        menu.setIcon(49, manager.icon(Items.PAPER, text["menu.dense.temp.name"],
+            text["menu.dense.temp.lore", "status" to RichText(text["menu.dense.temp.status.$temporary"])])
             .apply { set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, temporary) })
     }
 
@@ -114,19 +116,20 @@ internal class DenseConfirmationScreen(
     override val rows: Int get() = 3
     private var submitted = false
 
-    override fun title(): String = manager.language["menu.dense.confirm.title"]
+    override fun title(text: ModMenuText): String = text["menu.dense.confirm.title"]
     override fun allowed(player: ServerPlayer): Boolean =
         manager.permission(player, PermissionNode.SHOW) && manager.permission(player, PermissionNode.SHOW_CLEAN)
 
     override fun render(menu: ModNativeMenu) {
+        val text = menu.text
         val background = nativeMenuItem("gray_stained_glass_pane")
         for (slot in 0 until 27) menu.setIcon(slot, manager.icon(background, " "))
-        menu.setIcon(13, manager.icon(Items.PAPER, manager.language["menu.dense.confirm.target"],
-            manager.language["menu.dense.confirm.lore", "chunk" to "${plan.chunk.world} (${plan.chunk.info()})",
-                "type" to RichText(manager.entityName(plan.type)), "total" to plan.total,
+        menu.setIcon(13, manager.icon(Items.PAPER, text["menu.dense.confirm.target"],
+            text["menu.dense.confirm.lore", "chunk" to "${plan.chunk.world} (${plan.chunk.info()})",
+                "type" to modEntityName(plan.type), "total" to plan.total,
                 "selected" to plan.selectedIds.size, "retained" to plan.total - plan.selectedIds.size]))
-        menu.setIcon(11, manager.icon(nativeMenuItem("lime_wool"), manager.language["menu.dense.confirm.cancel"]))
-        menu.setIcon(15, manager.icon(nativeMenuItem("red_wool"), manager.language["menu.dense.confirm.accept"]))
+        menu.setIcon(11, manager.icon(nativeMenuItem("lime_wool"), text["menu.dense.confirm.cancel"]))
+        menu.setIcon(15, manager.icon(nativeMenuItem("red_wool"), text["menu.dense.confirm.accept"]))
     }
 
     override fun click(menu: ModNativeMenu, player: ServerPlayer, slot: Int, click: MenuClick) {
@@ -141,9 +144,9 @@ internal class DenseConfirmationScreen(
                             if (!manager.isOpen(player, this) || !allowed(player)) return@runForEntity
                             if (result == null) manager.message(player, "menu.dense.unavailable")
                             else {
-                                source.updateEntry(plan.chunk, plan.type, result.remaining)
-                                manager.message(player, "menu.dense.clean", "chunk" to "${plan.chunk.world} (${plan.chunk.info()})",
-                                    "type" to RichText(manager.entityName(plan.type)), "count" to result.cleaned, "failed" to result.failed)
+                                 source.updateEntry(plan.chunk, plan.type, result.remaining)
+                                 manager.message(player, "menu.dense.clean", "chunk" to "${plan.chunk.world} (${plan.chunk.info()})",
+                                     "type" to modEntityName(plan.type), "count" to result.cleaned, "failed" to result.failed)
                             }
                             manager.openScreen(player, source)
                         }

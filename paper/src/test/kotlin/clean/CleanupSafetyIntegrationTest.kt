@@ -31,7 +31,6 @@ import org.meowcat.eclean.common.api.ScheduledTask
 import org.meowcat.eclean.common.api.ServerInfo
 import org.meowcat.eclean.platform.Schedulers
 import org.meowcat.eclean.service.StatusSnapshotService
-import org.meowcat.eclean.lang.MLang
 import kotlin.test.*
 
 class CleanupSafetyIntegrationTest {
@@ -164,16 +163,13 @@ class CleanupSafetyIntegrationTest {
         })
         var now = java.time.ZonedDateTime.now()
         val announcements = CleanupAnnouncementService(
-            plugin.services.commonPlatform.messageSender, info, { "" }, { null }, { false },
+            plugin.services.commonPlatform.messageSender, info, { "" }, { _, _ -> null }, { false },
         )
         val ticker = CleanupTicker(
             Schedulers.backend(), info, plugin.services.statusSnapshots, { Config.current },
             plugin.services.cleanupCoordinator::cleanScheduled, announcements::announceCountdown, { now },
         )
         ticker.start()
-        // MockBukkit does not implement the server Audience used by finish broadcasts.
-        val finishMessage = MLang["cleanup.finish.drop"]
-        MLang.put("cleanup.finish.drop", "")
         try {
             val runTick = assertNotNull(tick)
             val item = drop()
@@ -192,7 +188,6 @@ class CleanupSafetyIntegrationTest {
             server.scheduler.performTicks(8)
             assertFalse(manual.isValid, "Offline policy applies to the automatic trigger")
         } finally {
-            MLang.put("cleanup.finish.drop", finishMessage)
             ticker.stop()
         }
     }

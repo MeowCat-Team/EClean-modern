@@ -72,10 +72,13 @@ object Schedulers {
 
 /** Detects Folia when choosing native scheduling and ownership rules. */
 object FoliaDetector {
-    fun isFolia(): Boolean = try {
-        Class.forName("io.papermc.paper.threadedregions.RegionizedServer")
-        true
-    } catch (_: ClassNotFoundException) {
-        false
+    private val folia by lazy {
+        try {
+            Class.forName("io.papermc.paper.threadedregions.RegionizedServer", false, javaClass.classLoader)
+            true
+        } catch (_: ClassNotFoundException) {
+            false
+        }
     }
+    fun isFolia(): Boolean = folia
 }
