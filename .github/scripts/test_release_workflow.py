@@ -76,6 +76,11 @@ class ReleaseVersionTest(unittest.TestCase):
             "versions": paper,
         }), encoding="utf-8")
         self.fixtures = self.root / ".github" / FIXTURES.name
+        self.mod_fixtures = self.fixtures.with_name("mod-compatibility.json")
+        self.mod_games = {
+            "fabric": ["26.1", "26.1.2", "26.2", "26.4.1"],
+            "neoforge": ["26.1.2", "26.2", "26.4"],
+        }
         scripts = self.fixtures.parent / "scripts"
         scripts.mkdir(parents=True)
         for filename in ("plugin-compatibility.py", "paper-smoke.py"):
@@ -84,6 +89,7 @@ class ReleaseVersionTest(unittest.TestCase):
 
     def write_pins(self):
         self.fixtures.write_text(json.dumps(self.pins), encoding="utf-8")
+        self.mod_fixtures.write_text(json.dumps({"cross-version": self.mod_games}), encoding="utf-8")
 
     def validate(self, declaration='version = "0.4.0-beta.2"\n', *, validator=None):
         (self.root / "build.gradle.kts").write_text(declaration, encoding="utf-8")
@@ -174,7 +180,6 @@ class ReleaseVersionTest(unittest.TestCase):
         ])
         self.assertEqual(rows[0]["channel"], "ALPHA")
         self.assertEqual(rows[0]["sha256"], self.pins["paper"]["1.21.5"]["sha256"])
-        self.assertEqual(release["mod-sync-minecraft"], "26.1.2")
         self.assertEqual(release["game-range"], "1.21.5–26.4")
 
         self.output.unlink()
@@ -182,9 +187,47 @@ class ReleaseVersionTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         build = self.outputs()
         self.assertEqual(build["sync-matrix"], release["sync-matrix"])
+        self.assertEqual(build["mod-smoke-matrix"], release["mod-smoke-matrix"])
         self.assertEqual(build["plugin-path"], "universal/build/libs/EClean-Modern-0.4.0-beta.2-universal.jar")
         self.assertEqual([row["minecraft"] for row in json.loads(build["paper-matrix"])["include"]],
                          list(self.pins["paper"]))
+
+    def test_mod_publication_tags_are_exactly_the_separate_smoke_matrices(self):
+        result = self.validate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        outputs = self.outputs()
+        smoke = json.loads(outputs["mod-smoke-matrix"])["include"]
+        publication = json.loads(outputs["mod-publication"])["include"]
+        for entry in publication:
+            loader = entry["loader"]
+            self.assertEqual(entry["game-versions"].splitlines(), self.mod_games[loader])
+            self.assertEqual(entry["game-versions"].splitlines(), [
+                row["minecraft"] for row in smoke if row["loader"] == loader
+            ])
+        self.assertEqual(publication, [
+            {"loader": "fabric", "label": "Fabric", "version-type": "release",
+             "game-versions": "26.1\n26.1.2\n26.2\n26.4.1", "dependencies": "fabric-api(required)"},
+            {"loader": "neoforge", "label": "NeoForge", "version-type": "beta",
+             "game-versions": "26.1.2\n26.2\n26.4", "dependencies": ""},
+        ])
+        self.assertEqual([row["minecraft"] for row in smoke if not row["gradle-runtime"]], ["26.1", "26.4.1"])
+
+    def test_rejects_unknown_cross_version_loader(self):
+        self.mod_games["quilt"] = ["26.2"]
+        self.assert_invalid_pins("must name exactly Fabric and NeoForge")
+
+    def test_rejects_duplicate_or_unordered_mod_game_versions(self):
+        for versions in (["26.1.2", "26.2", "26.2"], ["26.2", "26.1.2"]):
+            with self.subTest(versions=versions):
+                self.mod_games["fabric"] = versions
+                self.assert_invalid_pins("must be unique and ordered")
+
+    def test_rejects_mod_wildcards_and_missing_baseline(self):
+        for versions, reason in ((["26.1.x", "26.2"], "Invalid cross-version NeoForge game versions"),
+                                 (["26.2", "26.3"], "must retain the baseline")):
+            with self.subTest(versions=versions):
+                self.mod_games["neoforge"] = versions
+                self.assert_invalid_pins(reason)
 
     def test_single_publication_uses_newline_lists_of_all_loaders_and_ordered_aggregate_games(self):
         result = self.validate()
@@ -218,13 +261,16 @@ class ReleaseAssetsTest(unittest.TestCase):
         self.addCleanup(workspace.cleanup)
         self.root = Path(workspace.name)
         self.output = self.root / "github-output"
+        scripts = self.root / ".github/scripts"
+        scripts.mkdir(parents=True)
+        shutil.copyfile(SCRIPTS / "plugin-compatibility.py", scripts / "plugin-compatibility.py")
         self.mods = [
-            f"{loader}/build/{minecraft}/libs/EClean-Modern-{self.version}-{loader}-mc{minecraft}.jar"
+            f"{loader}/build/26.1.2/libs/EClean-Modern-{self.version}-{loader}.jar"
             for loader in ("fabric", "neoforge")
-            for minecraft in ("26.1.2", "26.2", "26.3", "26.4")
         ]
-        for path in self.mods:
-            self.write_jar(path)
+        for loader, path in zip(("fabric", "neoforge"), self.mods):
+            self.write_jar(path, loader.encode())
+            self.write_jar(path.replace(".jar", "-mc26.1.2.jar"))
         # Neither previous releases nor separate platform JARs count as release assets.
         self.write_jar(self.universal.replace("beta.2", "beta.1"))
         self.write_jar(f"paper/build/libs/EClean-Modern-abc0123-{self.version}-paper.jar")
@@ -257,53 +303,101 @@ class ReleaseAssetsTest(unittest.TestCase):
         self.assertIn(self.mods[-1], result.stderr)
         self.assertFalse(self.output.exists())
 
-    def test_outputs_only_nine_exact_assets_and_universal_checksum(self):
+    def test_outputs_only_three_exact_assets_and_all_checksums(self):
         self.write_jar(self.universal, self.payload)
         result = self.validate()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.output.read_text(encoding="utf-8").splitlines(), [
-            f"universal-file={self.universal_name}", f"universal-sha512={hashlib.sha512(self.payload).hexdigest()}",
+        lines = self.output.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(lines[:2], [
+            f"universal-file={self.universal_name}", f"universal-sha512={hashlib.sha512(self.payload).hexdigest()}"
+        ])
+        self.assertEqual(json.loads(lines[2].removeprefix("mod-assets=")), {
+            loader: {"path": path, "filename": Path(path).name, "sha256": hashlib.sha256(loader.encode()).hexdigest()}
+            for loader, path in zip(("fabric", "neoforge"), self.mods)
+        })
+        self.assertEqual(lines[3:], [
             "files<<RELEASE_ASSETS", self.universal, *self.mods, "RELEASE_ASSETS",
         ])
+
+    def test_staged_release_rejects_mod_bytes_changed_after_the_smoke_matrix(self):
+        self.write_jar(self.universal, self.payload)
+        result = self.validate()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = self.output.read_text(encoding="utf-8").splitlines()
+        script = "".join(workflow_job(WORKFLOW, "release")).split("python3 - <<'PY'\n", 1)[1]
+        check = textwrap.dedent(script.split("\n          PY\n", 1)[0])
+        env = {**os.environ, "RELEASE_VERSION": self.version, "RELEASE_FILES": "\n".join(lines[4:-1]),
+               "MOD_ASSETS": lines[2].removeprefix("mod-assets=")}
+
+        def verify():
+            return subprocess.run([sys.executable, "-c", check], cwd=self.root, env=env,
+                                  capture_output=True, text=True, timeout=10)
+
+        result = verify()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.write_jar(self.mods[-1], b"same filename but untested bytes")
+        result = verify()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("checksums differ", result.stderr)
 
 
 class ReleasePublicationTest(unittest.TestCase):
     def test_build_consumes_full_sync_matrix_without_replacing_independent_checks(self):
+        build = "".join(workflow_job(BUILD, "build"))
         smoke = "".join(workflow_job(BUILD, "universal-sync-smoke"))
         paper = "".join(workflow_job(BUILD, "paper-smoke"))
-        mods = "".join(workflow_job(BUILD, "mods"))
+        mods = "".join(workflow_job(BUILD, "mod-smoke"))
         self.assertIn("needs: build", smoke)
         self.assertIn("matrix: ${{ fromJSON(needs.build.outputs.sync-matrix) }}", smoke)
         self.assertIn('velocity-sync-smoke.py "$BACKEND" --minecraft "$MINECRAFT_VERSION"', smoke)
         self.assertIn("name: EClean-Universal-sync-${{ matrix.backend }}-${{ matrix.minecraft }}", smoke)
         self.assertIn('paper-smoke.py "$@"', paper)
-        self.assertIn(":${{ matrix.loader }}:build", mods)
+        self.assertIn(":mod-common:check -PminecraftVersion=26.4", build)
+        self.assertEqual(build.count(":fabric:build :neoforge:build -PminecraftVersion=26.1.2 -PcrossVersionMod=true"), 1)
+        self.assertIn("matrix: ${{ fromJSON(needs.build.outputs.mod-smoke-matrix) }}", mods)
+        self.assertIn("fromJSON(needs.build.outputs.mod-assets)[matrix.loader].sha256", mods)
+        self.assertEqual(build.count("name: EClean-Modern-Mods"), 1)
+        self.assertEqual(mods.count("name: EClean-Modern-Mods"), 1)
+        self.assertNotIn(":build", mods)
         self.assertIn("--moonrise", mods)
 
     def test_tag_depends_on_full_release_matrix_testing_the_exact_staged_bytes(self):
         prepare = "".join(workflow_job(WORKFLOW, "prepare"))
         smoke = "".join(workflow_job(WORKFLOW, "universal-sync-smoke"))
+        mods = "".join(workflow_job(WORKFLOW, "mod-smoke"))
         release = "".join(workflow_job(WORKFLOW, "release"))
         self.assertIn("ref: ${{ github.sha }}", prepare)
         self.assertIn("ref: ${{ github.sha }}", smoke)
+        self.assertIn("ref: ${{ github.sha }}", mods)
         self.assertIn("ref: ${{ github.sha }}", release)
-        self.assertNotIn("contents: write", prepare + smoke)
-        self.assertNotIn("git push", prepare + smoke)
-        self.assertIn("for platform in fabric neoforge; do", prepare)
+        self.assertNotIn("contents: write", prepare + smoke + mods)
+        self.assertNotIn("git push", prepare + smoke + mods)
+        self.assertEqual(prepare.count(":fabric:build :neoforge:build -PminecraftVersion=26.1.2 -PcrossVersionMod=true"), 1)
         self.assertIn("needs: prepare", smoke)
         self.assertIn("matrix: ${{ fromJSON(needs.prepare.outputs.sync-matrix) }}", smoke)
         self.assertIn('velocity-sync-smoke.py "$BACKEND" --minecraft "$MINECRAFT_VERSION"', smoke)
-        self.assertIn("needs: [prepare, universal-sync-smoke]", release)
+        self.assertIn("matrix: ${{ fromJSON(needs.prepare.outputs.mod-smoke-matrix) }}", mods)
+        self.assertIn("fromJSON(needs.prepare.outputs.mod-assets)[matrix.loader].sha256", mods)
+        self.assertIn("needs: [prepare, universal-sync-smoke, mod-smoke]", release)
         self.assertNotIn("if: always()", release)
-        self.assertNotIn("continue-on-error", smoke + release)
+        self.assertNotIn("continue-on-error", smoke + mods + release)
+        self.assertNotIn(":build", mods)
+        for workflow in (WORKFLOW, BUILD):
+            mod_smoke = "".join(workflow_job(workflow, "mod-smoke"))
+            self.assertIn('mod-smoke.py "$MOD_LOADER" "$MINECRAFT_VERSION" --artifact "$MOD_ARTIFACT" --artifact-sha256 "$MOD_SHA256"', mod_smoke)
+            self.assertIn('velocity-sync-smoke.py "$MOD_LOADER" --minecraft "$MINECRAFT_VERSION" --artifact "$MOD_ARTIFACT" --artifact-sha256 "$MOD_SHA256"', mod_smoke)
+            self.assertIn("if: matrix.minecraft == '26.2'", mod_smoke)
+            self.assertIn("--moonrise", mod_smoke)
         self.assertIn("name: EClean-release-universal-${{ github.run_attempt }}", prepare)
         self.assertIn("name: EClean-release-universal-${{ needs.prepare.outputs.artifact-attempt }}", smoke)
         self.assertIn("name: EClean-release-bundle-${{ github.run_attempt }}", prepare)
         self.assertIn("name: EClean-release-bundle-${{ needs.prepare.outputs.artifact-attempt }}", release)
-        for job in (smoke, release):
+        self.assertIn("name: EClean-release-bundle-${{ needs.prepare.outputs.artifact-attempt }}", mods)
+        for job in (smoke, mods, release):
             self.assertIn("UNIVERSAL_SHA512: ${{ needs.prepare.outputs.universal-sha512 }}", job)
             self.assertIn('"$UNIVERSAL_SHA512" "universal/build/libs/$UNIVERSAL_FILE" | sha512sum --check --strict', job)
         self.assertLess(release.index("sha512sum --check --strict"), release.index("git push origin"))
+        self.assertLess(release.index('assets["mods"]'), release.index("git push origin"))
         self.assertIn("files: ${{ needs.prepare.outputs.files }}", release)
 
     def test_plugin_publication_has_one_universal_upload_and_verified_github_asset(self):
@@ -338,14 +432,21 @@ class ReleasePublicationTest(unittest.TestCase):
         self.assertEqual(len(metadata["universal-publication"]["game-versions"]), 13)
         self.assertEqual(metadata["universal-publication"]["game-versions"], fixtures["games"])
 
-    def test_mod_publication_still_includes_eight_independent_outputs(self):
+    def test_mod_publication_has_two_loader_only_outputs_with_checked_bytes_and_tags(self):
+        prepare = "".join(workflow_job(WORKFLOW, "prepare"))
+        release = "".join(workflow_job(WORKFLOW, "release"))
         job = "".join(workflow_job(WORKFLOW, "publish-modrinth-mods"))
-        for loader in ("fabric", "neoforge"):
-            self.assertEqual(job.count(f"- loader: {loader}"), 4)
-        for game in ("26.1.2", "26.2", "26.3", "26.4"):
-            self.assertEqual(job.count(f"minecraft: '{game}'"), 2)
-        self.assertIn("modrinth-version: ${{ needs.release.outputs.version }}+${{ matrix.loader }}.${{ matrix.minecraft }}", job)
+        self.assertIn("mod-publication: ${{ steps.version.outputs.mod-publication }}", prepare)
+        self.assertIn("mod-publication: ${{ needs.prepare.outputs.mod-publication }}", release)
+        self.assertIn("mod-assets: ${{ needs.prepare.outputs.mod-assets }}", release)
+        self.assertIn("matrix: ${{ fromJSON(needs.release.outputs.mod-publication) }}", job)
+        self.assertNotIn("matrix.minecraft", job)
+        self.assertIn("modrinth-version: ${{ needs.release.outputs.version }}+${{ matrix.loader }}", job)
+        self.assertIn("game-versions: ${{ matrix.game-versions }}", job)
+        self.assertIn("modrinth-dependencies: ${{ matrix.dependencies }}", job)
         self.assertIn("modrinth-unfeature-mode: none", job)
+        self.assertIn('"$MOD_SHA256" "release/$MOD_FILE" | sha256sum --check --strict', job)
+        self.assertLess(job.index("sha256sum --check --strict"), job.index("uses: Kira-NT/mc-publish@"))
 
 
 if __name__ == "__main__":

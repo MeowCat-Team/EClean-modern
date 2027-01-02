@@ -22,6 +22,7 @@ from urllib.request import Request, urlopen
 PROJECT_ID = "VW7EmMIj"
 API = "https://api.modrinth.com/v2"
 MOD_GAMES = {"26.1.2", "26.2", "26.3", "26.4"}
+CROSS_MODS = {"fabric", "neoforge"}
 SCOPED_PLATFORMS = {"paper", "folia", "purpur", "velocity"}
 LEGACY_SUFFIXES = {"paper", "purpur", "fabric", "neoforge"}
 USER_AGENT = "EClean-Modern/version-names (https://github.com/MeowCat-Team/EClean-modern)"
@@ -135,6 +136,15 @@ def plugin_publications() -> dict[str, Any]:
         raise RenameError("Plugin publication compatibility manifests are missing or invalid") from None
 
 
+def mod_publications() -> dict[str, Any]:
+    script = Path(__file__).resolve().with_name("plugin-compatibility.py")
+    try:
+        metadata = run_path(str(script))["mod_compatibility"](script.parents[2])
+        return {row["loader"]: row for row in metadata["publication"]["include"]}
+    except (OSError, ValueError, KeyError, TypeError, SystemExit):
+        raise RenameError("Cross-version mod compatibility manifest is missing or invalid") from None
+
+
 def build_plan(versions: Any, base: str) -> list[Rename]:
     validate_base(base)
     supported_paper = paper_games()
@@ -159,7 +169,7 @@ def build_plan(versions: Any, base: str) -> list[Rename]:
             suffix, dotted, _ = number[len(base) + 1:].partition(".")
             if not dotted and suffix in SCOPED_PLATFORMS:
                 selected.append((version, suffix, True))
-            elif not dotted and suffix == "universal":
+            elif not dotted and (suffix == "universal" or suffix in CROSS_MODS):
                 selected.append((version, suffix, False))
             elif dotted and suffix in LEGACY_SUFFIXES:
                 selected.append((version, suffix, False))
@@ -170,6 +180,13 @@ def build_plan(versions: Any, base: str) -> list[Rename]:
         for number in numbers
     )):
         raise RenameError("Universal and legacy plugin versions coexist for this release; resolve that explicitly first")
+    cross_loaders = {suffix for version, suffix, _ in selected
+                     if suffix in CROSS_MODS and version["version_number"] == f"{base}+{suffix}"}
+    if any(number.startswith(f"{base}+{loader}.") for loader in cross_loaders for number in numbers) or any(
+        suffix is None and version.get("loaders") in ([loader] for loader in cross_loaders)
+        for version, suffix, _ in selected
+    ):
+        raise RenameError("Cross-version and legacy mod listings coexist for the same release and loader")
 
     # +velocity predates the scoped publication scheme. Leave it untouched when
     # its release group uses the historical backend format, even if its games
@@ -182,6 +199,7 @@ def build_plan(versions: Any, base: str) -> list[Rename]:
 
     metadata = plugin_publications() if has_universal or any(scoped for _, _, scoped in selected) else {}
     publications = metadata.get("scoped-publications", {})
+    mod_metadata = mod_publications() if cross_loaders else {}
     plan: list[Rename] = []
     destinations: set[str] = set()
     for version, suffix, scoped in selected:
@@ -212,6 +230,13 @@ def build_plan(versions: Any, base: str) -> list[Rename]:
             # Older Universal ranges remain canonical if the aggregate expands later.
             game_range = ordered[0] if first == last else f"{ordered[0]}–{ordered[-1]}"
             target_name, target_number = f"{base} Universal · Minecraft {game_range}", version["version_number"]
+        elif suffix in cross_loaders:
+            if loader_set != {suffix}:
+                raise RenameError(f"Version {version_id} platform suffix does not match its loaders")
+            publication = mod_metadata[suffix]
+            if not set(games) <= set(publication["game-versions"].splitlines()):
+                raise RenameError(f"Version {version_id} contains unverified game versions for {suffix}")
+            target_name, target_number = f"{base} ({publication['label']})", version["version_number"]
         elif scoped:
             if suffix is None or loader_set != {suffix}:
                 raise RenameError(f"Version {version_id} platform suffix does not match its loaders")

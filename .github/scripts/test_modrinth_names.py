@@ -171,6 +171,47 @@ class ModrinthNamingTest(unittest.TestCase):
         self.assertTrue(all(not rename.changed for rename in plan))
         self.assertEqual(plan[-1].payload(), {"name": name, "version_number": number})
 
+    def test_new_loader_only_names_share_multiple_games_without_changing_tags(self):
+        base = "0.5.0"
+        listings = [self.listing("universal", f"{base}+universal", self.universal_loaders,
+                                 self.universal_games, name=f"{base} Universal · Minecraft 1.21.5–26.4")]
+        for loader in ("fabric", "neoforge"):
+            listings.append(self.listing(loader, f"{base}+{loader}", [loader], ["26.2", "26.1.2"]))
+        snapshot = deepcopy(listings)
+        plan = build_plan(listings, base)
+        self.assertEqual(listings, snapshot)
+        self.assertEqual({rename.id: rename.name for rename in plan}, {
+            "fabric": f"{base} (Fabric)", "neoforge": f"{base} (NeoForge)",
+            "universal": f"{base} Universal · Minecraft 1.21.5–26.4",
+        })
+        self.assertEqual({rename.id: rename.number for rename in plan}, {
+            loader: f"{base}+{loader}" for loader in ("fabric", "neoforge", "universal")
+        })
+        canonical = [{**rename.before, **rename.payload()} for rename in plan]
+        self.assertTrue(all(not rename.changed for rename in build_plan(canonical, base)))
+
+    def test_new_loader_only_rows_reject_incorrect_loader_or_unverified_game(self):
+        base = "0.5.0"
+        for loaders, games, reason in (
+            (["fabric", "neoforge"], ["26.2"], "suffix does not match"),
+            (["fabric"], ["26.2", "26.5"], "unverified game versions"),
+        ):
+            with self.subTest(loaders=loaders, games=games):
+                listing = self.listing("fabric", f"{base}+fabric", loaders, games)
+                with self.assertRaisesRegex(RenameError, reason):
+                    build_plan([listing], base)
+
+    def test_new_loader_only_rows_refuse_coexisting_legacy_rows_for_that_loader(self):
+        base = "0.5.0"
+        candidate = self.listing("fabric", f"{base}+fabric", ["fabric"], ["26.2"])
+        for number in (base, f"{base}+fabric.26.2"):
+            legacy = self.listing("legacy", number, ["fabric"], ["26.2"])
+            with self.assertRaisesRegex(RenameError, "Cross-version and legacy mod listings coexist"):
+                build_plan([candidate, legacy], base)
+        different_loader = self.listing("neoforge", f"{base}+neoforge.26.2", ["neoforge"], ["26.2"])
+        self.assertEqual([rename.id for rename in build_plan([candidate, different_loader], base)],
+                         ["fabric", "neoforge"])
+
     def test_universal_requires_exact_loaders_and_contiguous_supported_aggregate_games(self):
         base = "0.4.0-beta.3"
         for loaders, games, reason in (

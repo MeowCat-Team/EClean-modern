@@ -1,5 +1,6 @@
 """Validate the checked-in server coverage and derive CI and publication metadata."""
 
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -7,6 +8,8 @@ import re
 
 BACKENDS = {"paper": "Paper", "folia": "Folia", "purpur": "Purpur"}
 MOD_SYNC_MINECRAFT = "26.1.2"
+MOD_LOADERS = {"fabric": "Fabric", "neoforge": "NeoForge"}
+MOD_GRADLE_GAMES = {MOD_SYNC_MINECRAFT, "26.2", "26.3", "26.4"}
 
 
 def require(condition, message):
@@ -103,4 +106,57 @@ def plugin_compatibility(root: Path):
         "universal-publication": {"loaders": [*BACKENDS, "velocity"], "game-versions": games},
         "mod-sync-minecraft": MOD_SYNC_MINECRAFT,
         "game-range": f"{games[0]}–{games[-1]}",
+    }
+
+
+def mod_compatibility(root: Path):
+    """Derive the exact smoke jobs and the two Modrinth entries from the same list."""
+    fixtures = json.loads((root / ".github/mod-compatibility.json").read_text(encoding="utf-8"))
+    versions = fixtures.get("cross-version")
+    require(isinstance(versions, dict) and versions.keys() == MOD_LOADERS.keys(),
+            "Cross-version mod coverage must name exactly Fabric and NeoForge")
+    smoke, publication = [], []
+    for loader, label in MOD_LOADERS.items():
+        games = versions[loader]
+        require(isinstance(games, list) and games and all(
+            isinstance(game, str) and re.fullmatch(r"[1-9][0-9]*\.(?:0|[1-9][0-9]*)(?:\.[1-9][0-9]*)?", game)
+            for game in games), f"Invalid cross-version {label} game versions")
+        require(games == sorted(set(games), key=version_key),
+                f"Cross-version {label} games must be unique and ordered")
+        require(MOD_SYNC_MINECRAFT in games and "26.2" in games,
+                f"Cross-version {label} must retain the baseline and Moonrise test routes")
+        smoke.extend({"loader": loader, "minecraft": game, "gradle-runtime": game in MOD_GRADLE_GAMES}
+                     for game in games)
+        publication.append({
+            "loader": loader,
+            "label": label,
+            # Some supported Minecraft versions require a NeoForge beta build.
+            "version-type": "release" if loader == "fabric" else "beta",
+            "dependencies": "fabric-api(required)" if loader == "fabric" else "",
+            "game-versions": "\n".join(games),
+        })
+    return {"games": versions, "smoke": {"include": smoke}, "publication": {"include": publication}}
+
+
+def packaged_assets(root: Path, version: str):
+    """Identify and hash exactly the three releasable JARs; ignore stale, dev or per-version outputs."""
+    require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-beta\.[0-9]+)?", version), "Invalid package version")
+    base = f"EClean-Modern-{version}"
+    universal = f"{base}-universal.jar"
+    mod_paths = {loader: f"{loader}/build/{MOD_SYNC_MINECRAFT}/libs/{base}-{loader}.jar" for loader in MOD_LOADERS}
+    files = [f"universal/build/libs/{universal}", *mod_paths.values()]
+    missing = [path for path in files if (root / path).is_symlink() or not (root / path).is_file()
+               or not (root / path).stat().st_size]
+    require(not missing, "Missing or empty release packages:\n" + "\n".join(missing))
+
+    def digest(path, algorithm):
+        with (root / path).open("rb") as source:
+            return hashlib.file_digest(source, algorithm).hexdigest()
+
+    return {
+        "files": files,
+        "universal-file": universal,
+        "universal-sha512": digest(files[0], "sha512"),
+        "mods": {loader: {"path": path, "filename": Path(path).name, "sha256": digest(path, "sha256")}
+                 for loader, path in mod_paths.items()},
     }
