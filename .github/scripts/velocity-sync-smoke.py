@@ -30,7 +30,6 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / ".local/velocity-sync-e2e"
 PLATFORMS = {"paper": "Paper", "folia": "Folia", "purpur": "Purpur", "fabric": "Fabric", "neoforge": "NeoForge"}
 MODS = ("fabric", "neoforge")
-MOD_GAMES = ("26.1.2", "26.2", "26.3", "26.4")
 TOKEN_ENV = "ECLEAN_VELOCITY_SMOKE_TOKEN"
 ROLLOUT_TOKEN_ENV = "ECLEAN_VELOCITY_SMOKE_ROLLOUT_TOKEN"
 INITIAL_LOCAL, EDITED_LOCAL, FIRST_POLICY, SECOND_POLICY = 777, 888, 432, 543
@@ -236,34 +235,18 @@ def paperclip_bundle(server: Path, backend: Path, game: str, gradle_cache: Path,
     require(not offline, f"No Paperclip-verified cached Mojang bundle {name}; run without --offline to allow Paperclip to fetch it")
 
 
-def mod_launch(args: argparse.Namespace, backend: Path, game: str) -> tuple[list[str], Path]:
+def mod_launch(args: argparse.Namespace, backend: Path, game: str, *, staged: Path | None = None,
+               runtime: dict | None = None) -> tuple[list[str], Path]:
     loader = args.platform
-    loom_cache = gradle_home(args) / f"caches/fabric-loom/{game}"
-    bundle = loom_cache / "minecraft-server.jar"
-    manifest = loom_cache / "mojang_minecraft_info.json"
-    require(bundle.is_file() and manifest.is_file(), "The build's Mojang server bundle and version manifest are missing")
-    expected = read_json(manifest)["downloads"]["server"]["sha1"]
-    require(mod_smoke.digest(bundle, "sha1") == expected, "Mojang server bundle checksum mismatch")
-    if loader == "fabric":
-        seed = backend / ".fabric/server" / f"{game}-server.jar"
-    else:
-        seed = backend / f"libraries/net/minecraft/server/{game}/server-{game}.jar"
-    seed.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(bundle, seed)
-    gradle = args.gradle.resolve() if args.gradle else ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew")
-    cmd = [str(gradle), f":{loader}:prodServer"]
-    if loader == "fabric":
-        # Loom can mark prodServer UP-TO-DATE against an already used run directory. Force
-        # only that task on every launch, not its build, installer or dependency tasks.
-        cmd.append("--rerun")
-    cmd.extend((f"-PminecraftVersion={game}", f"-P{loader}RunDirectory={backend.as_posix()}",
-                "--console=plain", "--no-daemon"))
-    if loader == "fabric":
-        cmd.append("--info")  # Capture the actual -Dfabric.addMods paths passed by Loom.
-    if args.gradle_user_home:
-        cmd.extend(("-g", str(gradle_home(args))))
-    if args.offline:
-        cmd.append("--offline")
+    runtime = runtime or mod_smoke.runtime_inputs(ROOT, gradle_home(args), loader, game, args.offline)
+    bundle = runtime["bundle"]
+    mod_smoke.stage_server_bundle(backend, loader, game, bundle)
+    # Offline NeoForge uses an already verified generated runtime rather than running its installer.
+    if loader == "neoforge" and not args.offline and "dependency" in runtime:
+        count = mod_smoke.preseed_neoforge_runtime(ROOT, backend, gradle_home(args), game, runtime, offline=False)
+        print(f"Verified {count} pinned NeoForge installer libraries for Minecraft {game}", flush=True)
+    cmd = mod_smoke.production_command(ROOT, loader, game, backend, launcher=args.gradle,
+                                      custom_home=args.gradle_user_home, offline=args.offline, staged=staged, runtime=runtime)
     return cmd, bundle
 
 
@@ -307,6 +290,14 @@ def versioned_java() -> str:
 def jar_command(jar: Path, heap: str, *options: str) -> list[str]:
     return [versioned_java(), "-Xms256M", f"-Xmx{heap}", "-Dfile.encoding=UTF-8", "-Duser.language=en",
             "-Duser.country=US", "-Dterminal.jline=false", "-Dterminal.ansi=false", *options, "-jar", str(jar)]
+
+
+def native_neoforge_command(version: str) -> list[str]:
+    require(re.fullmatch(r"\d+(?:\.\d+)+(?:-[a-z][a-z0-9.-]*)?", version) is not None,
+            "Invalid pinned NeoForge production version")
+    name = "win_args.txt" if os.name == "nt" else "unix_args.txt"
+    return [versioned_java(), "-Xms512M", "-Xmx2G", "-Dfile.encoding=UTF-8", "-Duser.language=en", "-Duser.country=US",
+            f"@libraries/net/neoforged/neoforge/{version}/{name}", "nogui"]
 
 
 class Console:
@@ -593,8 +584,14 @@ def exercise(args: argparse.Namespace, pins: dict, game: str, scratch: Path, rep
     proxy_port, backend_port, sync_port = reserve_ports()
     version = paper_smoke.project_version(ROOT)
     proxy_artifact = packaged_artifact("velocity", game, version)
-    backend_artifact = packaged_artifact(platform, game, version)
+    explicit_sha = getattr(args, "artifact_sha256", None)
+    staged = mod_smoke.staged_artifact(ROOT, platform, version, getattr(args, "artifact", None), explicit_sha)
+    if platform in MODS and game not in mod_smoke.BASELINE_GAMES and staged is None:
+        raise RuntimeError("A runtime-only Minecraft fixture requires the staged cross-version JAR")
+    backend_artifact = staged or packaged_artifact(platform, game, version)
     hashes = {path: mod_smoke.digest(path) for path in {proxy_artifact, backend_artifact}}
+    if staged is not None:
+        require(hashes[staged] == explicit_sha, "The staged artifact changed after smoke preflight")
     report["artifacts"] = {path.relative_to(ROOT).as_posix(): sha for path, sha in hashes.items()}
     velocity_pin = pins["velocity"]
     proxy_jar = pinned_server(velocity_pin, ROOT / ".local/velocity-sync-smoke", args.offline,
@@ -610,7 +607,8 @@ def exercise(args: argparse.Namespace, pins: dict, game: str, scratch: Path, rep
     protocol = pins["minecraft-protocols"][game] if platform not in MODS else None
     proxy_cmd = jar_command(proxy_jar, "512M", f"-Dlog4j.configurationFile={(proxy_dir / 'console-log4j2.xml').as_uri()}")
     if platform in MODS:
-        backend_cmd, bundle = mod_launch(args, backend_dir, game)
+        runtime = mod_smoke.runtime_inputs(ROOT, gradle_home(args), platform, game, args.offline)
+        backend_cmd, bundle = mod_launch(args, backend_dir, game, staged=staged, runtime=runtime)
         versions = tomllib.loads((ROOT / "gradle/libs.versions.toml").read_text(encoding="utf-8"))["versions"]
     else:
         pin = pins[platform][game]
@@ -630,6 +628,7 @@ def exercise(args: argparse.Namespace, pins: dict, game: str, scratch: Path, rep
         return running(proxy_cmd, proxy_dir, scratch / name, credential, "shutdown")
 
     offline_seed = None
+    backend_workdir = ROOT if platform in MODS else backend_dir
 
     def backend_run(name: str):
         if offline_seed is not None:
@@ -638,27 +637,32 @@ def exercise(args: argparse.Namespace, pins: dict, game: str, scratch: Path, rep
             if name == "backend.log":
                 checks.append("offline_neoforge_seed_verified_before_launch")
                 report["production"] = preflight
-        return running(backend_cmd, ROOT if platform in MODS else backend_dir, scratch / name, credential, "stop")
+        return running(backend_cmd, backend_workdir, scratch / name, credential, "stop")
 
     def verify_mods(transcript: list[str] | None = None) -> dict:
         return mod_smoke.verify_production(
             ROOT, backend_dir, gradle_home(args), platform, game, backend_artifact, bundle, versions,
             loaded_mods=mod_smoke.fabric_mod_paths(transcript) if transcript is not None and platform == "fabric" else None,
-            expected_artifact_sha256=hashes[backend_artifact],
+            expected_artifact_sha256=hashes[backend_artifact], runtime=runtime,
         )
 
     if platform == "neoforge" and args.offline:
         offline_seed = seed_offline_neoforge(backend_dir, game)
-        prepare = [backend_cmd[0], ":neoforge:prepareProductionMods", *backend_cmd[2:]]
-        Console(prepare, ROOT, scratch / "backend-preparation.log", credential=None, stop=None).finish(check_exit=True)
-        # backend_run re-verifies the installed mod, pinned installer, launchers, runtime JARs
-        # and exact generated server before each genuine Gradle production launch.
-        backend_cmd.extend(("-x", ":neoforge:installProductionServer"))
+        target = backend_dir / "mods" / backend_artifact.name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(backend_artifact, target)
+        # The copied launcher is from the official installer. Each run re-verifies its bytes,
+        # required libraries, generated runtime and staged EClean JAR before invoking it directly.
+        version = runtime["version"] if "dependency" in runtime else versions[f"neoforge-{mod_smoke.GAME_KEYS[game]}"]
+        backend_cmd = native_neoforge_command(version)
+        backend_workdir = backend_dir
 
     with backend_run("backend.log") as backend:
         backend_ready(backend, platform, game, backend_port)
         if platform in MODS:
             report["production"] = verify_mods(backend.lines)
+            if staged is not None:
+                checks.append("staged_artifact_and_exact_minecraft_version")
         checks.append("packaged_artifact_and_verified_runtime")
         if protocol is not None:
             report["minecraft_status"] = {"backend": verify_status(backend_port, protocol, BACKEND_MOTD)}
@@ -852,12 +856,15 @@ def main() -> None:
     parser.add_argument("--gradle-user-home", type=Path, help="Gradle user home and optional already-cached Mojang bundle")
     parser.add_argument("--offline", action="store_true", help="Use pinned cached server JARs and run Gradle offline; NeoForge requires a previous successful mod smoke for its runtime")
     parser.add_argument("--rollout", action="store_true", help="Run two Paper backends through an isolated staged rollout instead")
+    mod_smoke.add_artifact_arguments(parser)
     args = parser.parse_args()
     if args.rollout and args.platform != "paper":
         parser.error("The staged rollout scenario uses two Paper backends")
+    if args.platform not in MODS and (args.artifact is not None or args.artifact_sha256 is not None):
+        parser.error("A staged mod artifact requires a Fabric or NeoForge compatibility fixture")
     pins = read_json(ROOT / ".github/velocity-sync-fixtures.json")
     game = args.minecraft or pins["defaults"][args.platform]
-    allowed = MOD_GAMES if args.platform in MODS else pins[args.platform]
+    allowed = mod_smoke.smoke_games(ROOT, args.platform) if args.platform in MODS else pins[args.platform]
     if game not in allowed:
         reason = pins.get("unavailable", {}).get(args.platform, {}).get(game)
         if reason == "no_official_build":

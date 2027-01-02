@@ -359,6 +359,23 @@ class VelocitySyncSmokeTest(unittest.TestCase):
         self.assertIn("--offline", cmd)
         self.assertEqual((backend / ".fabric/server/26.1.2-server.jar").read_bytes(), bundle)
 
+    def test_both_mod_launchers_pass_the_exact_staged_path_without_building_it(self):
+        cache = self.root / "gradle/caches/fabric-loom/26.1.2"
+        bundle = b"example Minecraft bundle"
+        sha1 = hashlib.sha1(bundle).hexdigest()
+        smoke.write(cache / "mojang_minecraft_info.json", f'{{"downloads": {{"server": {{"sha1": "{sha1}"}}}}}}')
+        (cache / "minecraft-server.jar").write_bytes(bundle)
+        for loader in ("fabric", "neoforge"):
+            with self.subTest(loader=loader):
+                staged = self.root / "release artifacts" / f"EClean-Modern-0.4.0-{loader}.jar"
+                args = Namespace(platform=loader, gradle=self.root / "gradlew",
+                                 gradle_user_home=self.root / "gradle", offline=False)
+                cmd, _ = smoke.mod_launch(args, self.root / loader, "26.1.2", staged=staged)
+                option = f"-P{loader}SmokeArtifact={staged.as_posix()}"
+                self.assertEqual(cmd.count(option), 1)
+                self.assertNotIn(f":{loader}:build", cmd)
+                self.assertNotIn(f":{loader}:shadowJar", cmd)
+
     def test_offline_neoforge_seeds_only_previous_verified_libraries(self):
         prior = self.root / ".local/neoforge-smoke/26.1.2"
         backend = self.root / "backend"
@@ -386,6 +403,15 @@ class VelocitySyncSmokeTest(unittest.TestCase):
         smoke.verify_neoforge_seed(production, production)
         with self.assertRaisesRegex(RuntimeError, "generated_server_sha256"):
             smoke.verify_neoforge_seed(production, dict(production, generated_server_sha256={"patched.jar": "c" * 64}))
+
+    def test_offline_neoforge_invokes_the_exact_pinned_official_args_file(self):
+        with patch.object(smoke, "versioned_java", return_value="test-java"):
+            cmd = smoke.native_neoforge_command("26.4.1.13-beta")
+            with self.assertRaisesRegex(RuntimeError, "Invalid pinned NeoForge"):
+                smoke.native_neoforge_command("../../unexpected")
+        name = "win_args.txt" if smoke.os.name == "nt" else "unix_args.txt"
+        self.assertEqual(cmd[0], "test-java")
+        self.assertEqual(cmd[-2:], [f"@libraries/net/neoforged/neoforge/26.4.1.13-beta/{name}", "nogui"])
 
     def test_console_discards_stale_response_and_redacts_review_confirmation(self):
         review = "a" * 64

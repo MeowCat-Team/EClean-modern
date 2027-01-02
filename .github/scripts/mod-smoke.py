@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from http.client import IncompleteRead
 import json
 import os
 from pathlib import Path
@@ -13,21 +14,197 @@ import signal
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import tomllib
 import urllib.request
+from urllib.error import HTTPError, URLError
 import xml.etree.ElementTree as ET
 import zipfile
 
 
 LABELS = {"fabric": "Fabric", "neoforge": "NeoForge"}
+BASELINE_GAMES = ("26.1.2", "26.2", "26.3", "26.4")
+GAME_KEYS = {"26.1.2": "mc2612", "26.2": "mc262", "26.3": "mc263", "26.4": "mc264"}
+MAX_PINNED_BYTES = 256 * 1024 * 1024
 FATAL = re.compile(r"Exception executing command|An unexpected error occurred (?:while )?trying to execute that command|Mixin apply (?:failed|for mod .* failed)|Scheduled EClean task failed|NoSuch(?:Method|Field)Error|AbstractMethodError|NoClassDefFoundError|IncompatibleClassChangeError|VerifyError")
 
 
 def digest(path: Path, algorithm: str = "sha256") -> str:
     with path.open("rb") as source:
         return hashlib.file_digest(source, algorithm).hexdigest()
+
+
+def add_artifact_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--artifact", type=Path, help="Exact staged cross-version EClean mod JAR in this checkout")
+    parser.add_argument("--artifact-sha256", help="Independently supplied SHA-256 of the staged JAR; required with --artifact")
+
+
+def staged_artifact(root: Path, loader: str, project_version: str, path: Path | None, expected_sha256: str | None) -> Path | None:
+    """Handle an explicit candidate without ever falling back to a per-game build."""
+    if path is None and expected_sha256 is None:
+        return None
+    if loader not in LABELS:
+        raise RuntimeError("A staged mod artifact requires Fabric or NeoForge")
+    if path is None or not re.fullmatch(r"[a-f0-9]{64}", expected_sha256 or ""):
+        raise RuntimeError("Supply both --artifact and its lowercase --artifact-sha256")
+    original_root = root.absolute()
+    root = original_root.resolve()
+    if path.is_absolute() and path.is_relative_to(original_root):
+        path = path.relative_to(original_root)
+    path = root / path
+    if ".." in path.parts or not path.is_relative_to(root) or path.resolve() != path:
+        raise RuntimeError("The staged artifact must be an unlinked file in this checkout")
+    if path.name != f"EClean-Modern-{project_version}-{loader}.jar":
+        raise RuntimeError("The staged artifact filename must identify the exact EClean version and loader")
+    if not path.is_file() or not path.stat().st_size:
+        raise RuntimeError(f"The staged artifact is missing or empty: {path}")
+    if digest(path) != expected_sha256:
+        raise RuntimeError("The staged artifact does not match its expected SHA-256")
+    return path
+
+
+def staged_artifact_option(loader: str, artifact: Path) -> str:
+    return f"-P{loader}SmokeArtifact={artifact.as_posix()}"
+
+
+def mojang_server_bundle(gradle_home: Path, minecraft: str) -> Path:
+    """Reuse the exact Mojang server input already verified/downloaded for Gradle."""
+    cache = gradle_home / "caches" / "fabric-loom" / minecraft
+    bundle, manifest = cache / "minecraft-server.jar", cache / "mojang_minecraft_info.json"
+    if not bundle.is_file() or not manifest.is_file():
+        raise RuntimeError("The build's Mojang server bundle and version manifest are missing")
+    wanted = json.loads(manifest.read_text(encoding="utf-8"))["downloads"]["server"]["sha1"]
+    if digest(bundle, "sha1") != wanted:
+        raise RuntimeError("Mojang server bundle checksum mismatch")
+    return bundle
+
+
+def stage_server_bundle(run_dir: Path, loader: str, minecraft: str, bundle: Path) -> None:
+    if loader == "fabric":
+        seed = run_dir / ".fabric" / "server" / f"{minecraft}-server.jar"
+    else:
+        seed = run_dir / "libraries" / "net" / "minecraft" / "server" / minecraft / f"server-{minecraft}.jar"
+    seed.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(bundle, seed)
+
+
+def runtime_manifest(root: Path) -> dict:
+    return json.loads((root / ".github/mod-compatibility.json").read_text(encoding="utf-8")).get("runtime", {})
+
+
+def smoke_games(root: Path, loader: str) -> tuple[str, ...]:
+    games = set(BASELINE_GAMES) | {game for game, pin in runtime_manifest(root).items() if loader in pin}
+    return tuple(sorted(games, key=lambda game: tuple(map(int, game.split(".")))))
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def fetch_pinned(target: Path, url: str, algorithm: str, wanted: str, offline: bool) -> Path:
+    if target.resolve() != target:
+        raise RuntimeError("A runtime cache artifact is linked outside its expected path")
+    if target.is_file():
+        if digest(target, algorithm) != wanted:
+            raise RuntimeError(f"Cached runtime file differs from its {algorithm} pin: {target.name}")
+        return target
+    if offline:
+        raise RuntimeError(f"Offline runtime requires a pinned cached artifact: {target.name}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    request = urllib.request.Request(url, headers={"User-Agent": "EClean-compatibility-smoke"})
+    opener = urllib.request.build_opener(NoRedirect())
+    for attempt in range(3):
+        tmp = None
+        try:
+            with opener.open(request, timeout=60) as source, tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as dest:
+                tmp = Path(dest.name)
+                received = 0
+                while block := source.read(1024 * 1024):
+                    received += len(block)
+                    if received > MAX_PINNED_BYTES:
+                        raise RuntimeError(f"Pinned runtime download exceeded its byte limit: {target.name}")
+                    dest.write(block)
+            if digest(tmp, algorithm) != wanted:
+                raise RuntimeError(f"Downloaded runtime file differs from its {algorithm} pin: {target.name}")
+            tmp.replace(target)
+            return target
+        except HTTPError as error:
+            with error:
+                if attempt == 2 or error.code not in (408, 429, 500, 502, 503, 504):
+                    raise
+        except (URLError, TimeoutError, ConnectionError, IncompleteRead):
+            if attempt == 2:
+                raise
+        finally:
+            if tmp is not None:
+                tmp.unlink(missing_ok=True)
+        time.sleep(2 ** attempt)
+    raise AssertionError("Unreachable download retry state")
+
+
+def runtime_inputs(root: Path, gradle_home: Path, loader: str, minecraft: str, offline: bool) -> dict:
+    """Distinguish a locked Gradle build from a runtime-only patch of that build."""
+    if minecraft in BASELINE_GAMES:
+        return {"bundle": mojang_server_bundle(gradle_home, minecraft), "compile": minecraft}
+    game = runtime_manifest(root).get(minecraft, {})
+    pin = game.get(loader)
+    if (not re.fullmatch(r"26\.[1-4](?:\.\d+)?", minecraft) or not pin or game.get("compile") not in BASELINE_GAMES
+            or game["compile"].split(".")[:2] != minecraft.split(".")[:2]):
+        raise RuntimeError(f"No supported {loader} runtime-only fixture for Minecraft {minecraft}")
+    server = game.get("server", {})
+    server_sha1 = server.get("sha1", "")
+    server_url = f"https://piston-data.mojang.com/v1/objects/{server_sha1}/server.jar"
+    if not re.fullmatch(r"[a-f0-9]{40}", server_sha1) or server.get("url") != server_url:
+        raise RuntimeError("Invalid Mojang server identity or checksum in runtime fixture")
+    version, sha256 = pin.get("version", ""), pin.get("sha256", "")
+    if not re.fullmatch(r"[0-9][a-zA-Z0-9.+-]{0,79}", version) or not re.fullmatch(r"[a-f0-9]{64}", sha256):
+        raise RuntimeError("Invalid loader artifact version or checksum in runtime fixture")
+    cache = root.resolve() / ".local/mod-runtime" / minecraft
+    if loader == "fabric":
+        name = f"fabric-api-{version}.jar"
+        url = f"https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/{version}/{name}"
+    elif loader == "neoforge":
+        name = f"neoforge-{version}-installer.jar"
+        url = f"https://maven.neoforged.net/releases/net/neoforged/neoforge/{version}/{name}"
+    else:
+        raise RuntimeError("Only Fabric and NeoForge have mod runtime fixtures")
+    bundle = fetch_pinned(cache / "minecraft-server.jar", server_url, "sha1", server_sha1, offline)
+    dependency = fetch_pinned(cache / name, url, "sha256", sha256, offline)
+    return {"bundle": bundle, "compile": game["compile"], "dependency": dependency,
+            "version": version, "sha256": sha256}
+
+
+def production_command(root: Path, loader: str, minecraft: str, run_dir: Path, *, launcher: Path | None,
+                       custom_home: Path | None, offline: bool, staged: Path | None, runtime: dict | None = None) -> list[str]:
+    gradle = launcher.resolve() if launcher else root / ("gradlew.bat" if os.name == "nt" else "gradlew")
+    command = [str(gradle), f":{loader}:prodServer"]
+    if loader == "fabric":
+        # Loom may otherwise mark prodServer up to date when relaunching a fixture.
+        command.append("--rerun")
+    compile_version = runtime["compile"] if runtime else minecraft
+    command.extend((f"-PminecraftVersion={compile_version}", f"-P{loader}RunDirectory={run_dir.as_posix()}",
+                    "--console=plain", "--no-daemon"))
+    if loader == "fabric":
+        command.append("--info")  # Capture the actual -Dfabric.addMods paths passed by Loom.
+    if custom_home:
+        command.extend(("-g", str(custom_home.resolve())))
+    if offline:
+        command.append("--offline")
+    if staged is not None:
+        command.append(staged_artifact_option(loader, staged))
+    if runtime and "dependency" in runtime:
+        if staged is None:
+            raise RuntimeError("A runtime-only Minecraft fixture requires the staged cross-version JAR")
+        command.append(f"-PmodSmokeMinecraft={minecraft}")
+        if loader == "fabric":
+            command.append(f"-PfabricSmokeApi={runtime['dependency'].as_posix()}")
+        else:
+            command.extend((f"-PneoforgeSmokeInstaller={runtime['dependency'].as_posix()}",
+                            f"-PneoforgeSmokeVersion={runtime['version']}"))
+    return command
 
 
 def moonrise_mod(root: Path, loader: str, minecraft: str) -> tuple[Path, dict]:
@@ -104,25 +281,30 @@ def fabric_mod_paths(transcript: list[str], separator: str = os.pathsep) -> list
     return paths
 
 
+def installer_manifest(archive: zipfile.ZipFile, minecraft: str, neoforge: str) -> tuple[dict, dict[str, tuple[str, str]]]:
+    profile = json.loads(archive.read("install_profile.json"))
+    version = json.loads(archive.read("version.json"))
+    if profile["minecraft"] != minecraft or version["id"] != f"neoforge-{neoforge}":
+        raise RuntimeError("NeoForge installer does not match the requested game and loader")
+    downloads = {}
+    for library in profile["libraries"] + version["libraries"]:
+        artifact = library.get("downloads", {}).get("artifact", {})
+        if not artifact.get("url"):
+            continue
+        path = manifest_path(artifact["path"])
+        sha1 = artifact["sha1"]
+        if not re.fullmatch(r"[0-9a-f]{40}", sha1):
+            raise RuntimeError(f"Invalid installer SHA-1: {path}")
+        pin = (sha1, artifact["url"])
+        if path in downloads and downloads[path] != pin:
+            raise RuntimeError(f"Installer has conflicting library pins: {path}")
+        downloads[path] = pin
+    return profile, downloads
+
+
 def installer_libraries(installer: Path, minecraft: str, neoforge: str) -> tuple[dict, set[str], dict[str, bytes]]:
-    expected: dict[str, tuple[str, str]] = {}
     with zipfile.ZipFile(installer) as archive:
-        profile = json.loads(archive.read("install_profile.json"))
-        version = json.loads(archive.read("version.json"))
-        if profile["minecraft"] != minecraft or version["id"] != f"neoforge-{neoforge}":
-            raise RuntimeError("NeoForge installer does not match the requested game and loader")
-        for library in profile["libraries"] + version["libraries"]:
-            artifact = library.get("downloads", {}).get("artifact", {})
-            if not artifact.get("url"):
-                continue
-            path = manifest_path(artifact["path"])
-            sha1 = artifact["sha1"]
-            if not re.fullmatch(r"[0-9a-f]{40}", sha1):
-                raise RuntimeError(f"Invalid installer SHA-1: {path}")
-            pin = ("sha1", sha1)
-            if path in expected and expected[path] != pin:
-                raise RuntimeError(f"Installer has conflicting library hashes: {path}")
-            expected[path] = pin
+        profile, downloads = installer_manifest(archive, minecraft, neoforge)
         # PROCESS_MINECRAFT_JAR generates this exact output from verified inputs.
         # Downloaded libraries must retain their official pins; generated output is recorded separately.
         patched = profile["data"]["PATCHED"]["server"]
@@ -130,13 +312,72 @@ def installer_libraries(installer: Path, minecraft: str, neoforge: str) -> tuple
             raise RuntimeError("NeoForge installer has an unexpected patched-server output")
         generated = {manifest_path(maven_path(patched[1:-1]))}
         launch_files = {name: archive.read(f"data/{name}") for name in ("win_args.txt", "unix_args.txt")}
-    return expected, generated, launch_files
+    return {path: ("sha1", sha1) for path, (sha1, _) in downloads.items()}, generated, launch_files
+
+
+NEOFORGE_LIBRARY_ORIGINS = ("https://maven.neoforged.net/releases/", "https://libraries.minecraft.net/")
+
+
+def copy_pinned_library(source: Path, target: Path, sha1: str) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as dest:
+        temporary = Path(dest.name)
+    try:
+        shutil.copyfile(source, temporary)
+        if digest(temporary, "sha1") != sha1:
+            raise RuntimeError(f"NeoForge library changed while copying: {target.name}")
+        temporary.replace(target)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def preseed_neoforge_runtime(root: Path, run_dir: Path, gradle_home: Path, minecraft: str,
+                            runtime: dict, offline: bool) -> int:
+    """Prefill only external libraries so NeoForge's pinned installer runs its own processors."""
+    if "dependency" not in runtime:
+        return 0
+    installer = runtime["dependency"]
+    if not re.fullmatch(r"[a-f0-9]{64}", runtime["sha256"]) or digest(installer) != runtime["sha256"]:
+        raise RuntimeError("The NeoForge installer differs from its runtime SHA-256 pin")
+    with zipfile.ZipFile(installer) as archive:
+        _, manifest = installer_manifest(archive, minecraft, runtime["version"])
+        downloads = {path: pin for path, pin in manifest.items() if f"maven/{path}" not in archive.NameToInfo}
+    for path, (_, url) in downloads.items():
+        if (not re.fullmatch(r"(?:[A-Za-z0-9_.+-]+/){3,}[A-Za-z0-9_.+-]+\.jar", path)
+                or url not in {origin + path for origin in NEOFORGE_LIBRARY_ORIGINS}):
+            raise RuntimeError(f"NeoForge installer lists a library outside the pinned Maven origins: {path}")
+
+    local = root.resolve() / ".local"
+    run_libraries = run_dir.resolve() / "libraries"
+    shared_cache = local / "mod-runtime" / "neoforge-libraries"
+    previous = sorted(local.glob("neoforge*-smoke/*/libraries"))
+    module_caches = [gradle_home.resolve() / "caches/modules-2/files-2.1"]
+    if readonly := os.environ.get("GRADLE_RO_DEP_CACHE"):
+        module_caches.append(Path(readonly).resolve() / "modules-2/files-2.1")
+
+    for path, (sha1, url) in downloads.items():
+        target, cached = run_libraries / path, shared_cache / path
+        if target.resolve() != target or cached.resolve() != cached:
+            raise RuntimeError(f"NeoForge runtime library destination is linked: {path}")
+        if target.is_file() and digest(target, "sha1") == sha1:
+            continue
+        group, name, version, filename = library_coordinate(Path(path))
+        candidates = [cached, *(directory / path for directory in previous)]
+        for module_cache in module_caches:
+            module_dir = module_cache / group / name / version
+            candidates.extend(sorted(module_dir.glob(f"*/{filename}")))
+        source = next((candidate for candidate in candidates if candidate.is_file() and candidate.resolve() == candidate
+                       and digest(candidate, "sha1") == sha1), None)
+        if source is None:
+            source = fetch_pinned(cached, url, "sha1", sha1, offline)
+        copy_pinned_library(source, target, sha1)
+    return len(downloads)
 
 
 def verify_production(root: Path, run_dir: Path, gradle_home: Path, loader: str,
                       minecraft: str, artifact: Path, bundle: Path, versions: dict,
                       *, loaded_mods: list[Path] | None = None, expected_artifact_sha256: str | None = None,
-                      compatibility_mods: dict[str, str] | None = None) -> dict:
+                      compatibility_mods: dict[str, str] | None = None, runtime: dict | None = None) -> dict:
     checksums = gradle_checksums(root)
     actual_artifact_sha256 = digest(artifact)
     if expected_artifact_sha256 is not None and actual_artifact_sha256 != expected_artifact_sha256:
@@ -153,17 +394,24 @@ def verify_production(root: Path, run_dir: Path, gradle_home: Path, loader: str,
         mod_paths = {path.name: path for path in (run_dir / "mods").glob("*.jar")}
     if artifact.name not in mod_paths or digest(mod_paths[artifact.name]) != actual_artifact_sha256:
         raise RuntimeError("Production mods directory does not contain the exact packaged EClean artifact")
-    game_key = {"26.1.2": "mc2612", "26.2": "mc262", "26.3": "mc263", "26.4": "mc264"}[minecraft]
+    override = runtime if runtime and "dependency" in runtime else None
+    game_key = GAME_KEYS[override["compile"] if override else minecraft]
     dependencies = []
     if loader == "fabric":
-        dependencies.append(("net.fabricmc.fabric-api", "fabric-api", versions[f"fabric-api-{game_key}"]))
+        dependencies.append(("net.fabricmc.fabric-api", "fabric-api",
+                             override["version"] if override else versions[f"fabric-api-{game_key}"]))
     verified_mods = {artifact.name: actual_artifact_sha256}
     for group, name, version in dependencies:
         filename = f"{name}-{version}.jar"
         if filename not in mod_paths:
             raise RuntimeError(f"Production mod dependency is missing: {filename}")
-        verified_mods[filename] = require_pinned(mod_paths[filename],
-                                                (group, name, version, filename), checksums)
+        if override:
+            actual = digest(mod_paths[filename])
+            if mod_paths[filename].resolve() != override["dependency"].resolve() or actual != override["sha256"]:
+                raise RuntimeError("The launched Fabric API differs from the pinned runtime fixture")
+            verified_mods[filename] = actual
+        else:
+            verified_mods[filename] = require_pinned(mod_paths[filename], (group, name, version, filename), checksums)
     for filename, wanted in (compatibility_mods or {}).items():
         if filename in verified_mods or filename not in mod_paths or digest(mod_paths[filename]) != wanted:
             raise RuntimeError("Production compatibility mod differs from its pinned artifact")
@@ -176,18 +424,24 @@ def verify_production(root: Path, run_dir: Path, gradle_home: Path, loader: str,
     required: set[str] = set()
     installer_sha256 = None
     if loader == "neoforge":
-        neoforge = versions[f"neoforge-{game_key}"]
+        neoforge = override["version"] if override else versions[f"neoforge-{game_key}"]
         filename = f"neoforge-{neoforge}-installer.jar"
-        cache = gradle_home / "caches/modules-2/files-2.1/net.neoforged/neoforge" / neoforge
-        candidates = list(cache.glob(f"*/{filename}"))
-        readonly_cache = os.environ.get("GRADLE_RO_DEP_CACHE")
-        if not candidates and readonly_cache:
-            cache = Path(readonly_cache) / "modules-2/files-2.1/net.neoforged/neoforge" / neoforge
+        if override:
+            installer = override["dependency"]
+            installer_sha256 = digest(installer)
+            if installer.name != filename or installer_sha256 != override["sha256"]:
+                raise RuntimeError("The NeoForge production installer differs from the pinned runtime fixture")
+        else:
+            cache = gradle_home / "caches/modules-2/files-2.1/net.neoforged/neoforge" / neoforge
             candidates = list(cache.glob(f"*/{filename}"))
-        if not candidates:
-            raise RuntimeError("Verified NeoForge production installer is missing from the Gradle cache")
-        installer = candidates[0]
-        installer_sha256 = require_pinned(installer, ("net.neoforged", "neoforge", neoforge, filename), checksums)
+            readonly_cache = os.environ.get("GRADLE_RO_DEP_CACHE")
+            if not candidates and readonly_cache:
+                cache = Path(readonly_cache) / "modules-2/files-2.1/net.neoforged/neoforge" / neoforge
+                candidates = list(cache.glob(f"*/{filename}"))
+            if not candidates:
+                raise RuntimeError("Verified NeoForge production installer is missing from the Gradle cache")
+            installer = candidates[0]
+            installer_sha256 = require_pinned(installer, ("net.neoforged", "neoforge", neoforge, filename), checksums)
         expected, generated, launch_files = installer_libraries(installer, minecraft, neoforge)
         for name, content in launch_files.items():
             installed = libraries / f"net/neoforged/neoforge/{neoforge}/{name}"
@@ -236,15 +490,19 @@ def main() -> None:
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("loader", choices=tuple(LABELS))
-    parser.add_argument("minecraft", choices=("26.1.2", "26.2", "26.3", "26.4"))
+    parser.add_argument("minecraft")
     parser.add_argument("--gradle", type=Path)
     parser.add_argument("--gradle-user-home", type=Path)
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--moonrise", action="store_true", help="Add the pinned Moonrise 26.2 compatibility fixture")
+    add_artifact_arguments(parser)
     args = parser.parse_args()
     if args.moonrise and args.minecraft != "26.2":
         parser.error("The pinned Moonrise compatibility fixture targets Minecraft 26.2")
     root = Path(__file__).resolve().parents[2]
+    allowed = smoke_games(root, args.loader)
+    if args.minecraft not in allowed:
+        parser.error(f"No {args.loader} fixture for Minecraft {args.minecraft}; use one of {', '.join(allowed)}")
     suffix = "-moonrise" if args.moonrise else ""
     run_dir = root / ".local" / f"{args.loader}{suffix}-smoke" / args.minecraft
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -265,11 +523,14 @@ def exercise(args: argparse.Namespace, root: Path, run_dir: Path, report: dict) 
     label = LABELS[args.loader]
     project_version = re.search(r'(?m)^\s*version = "([^"]+)"',
                                 (root / "build.gradle.kts").read_text(encoding="utf-8")).group(1)
-    artifact = root / args.loader / "build" / args.minecraft / "libs" / f"EClean-Modern-{project_version}-{args.loader}-mc{args.minecraft}.jar"
+    requested = staged_artifact(root, args.loader, project_version, args.artifact, args.artifact_sha256)
+    if args.minecraft not in BASELINE_GAMES and requested is None:
+        raise RuntimeError("A runtime-only Minecraft fixture requires the staged cross-version JAR")
+    artifact = requested or root / args.loader / "build" / args.minecraft / "libs" / f"EClean-Modern-{project_version}-{args.loader}-mc{args.minecraft}.jar"
     if not artifact.is_file():
         raise RuntimeError(f"Build the final packaged artifact before running the smoke test: {artifact}")
     report["artifact"] = artifact.relative_to(root).as_posix()
-    report["artifact_sha256"] = digest(artifact)
+    report["artifact_sha256"] = args.artifact_sha256 if requested is not None else digest(artifact)
     versions = tomllib.loads((root / "gradle/libs.versions.toml").read_text(encoding="utf-8"))["versions"]
     compatibility_mods = {}
     if args.moonrise:
@@ -309,34 +570,16 @@ def exercise(args: argparse.Namespace, root: Path, run_dir: Path, report: dict) 
     normal = re.sub(r"(living:.*?  matchers:) \[\]", r'\1 ["ZOMBIE", "WOLF"]', normal, count=1, flags=re.DOTALL)
     normal = normal.replace("  entityLimits: {}", '  entityLimits:\n    "ZOMBIE": 1')
     (normal_dir / "config.yml").write_text(normal, encoding="utf-8")
-    # Reuse the exact Mojang server bundle already verified/downloaded for compilation.
     gradle_home = args.gradle_user_home or Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle"))
-    game_cache = gradle_home / "caches" / "fabric-loom" / args.minecraft
-    server_bundle = game_cache / "minecraft-server.jar"
-    manifest = game_cache / "mojang_minecraft_info.json"
-    if not server_bundle.is_file() or not manifest.is_file():
-        raise RuntimeError("The build's Mojang server bundle and version manifest are missing")
-    expected_sha1 = json.loads(manifest.read_text(encoding="utf-8"))["downloads"]["server"]["sha1"]
-    if digest(server_bundle, "sha1") != expected_sha1:
-        raise RuntimeError("Mojang server checksum mismatch")
-    if args.loader == "fabric":
-        installer_cache = run_dir / ".fabric" / "server"
-        installer_cache.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(server_bundle, installer_cache / f"{args.minecraft}-server.jar")
-    else:
-        installer_cache = run_dir / "libraries" / "net" / "minecraft" / "server" / args.minecraft
-        installer_cache.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(server_bundle, installer_cache / f"server-{args.minecraft}.jar")
+    runtime = runtime_inputs(root, gradle_home, args.loader, args.minecraft, args.offline)
+    server_bundle = runtime["bundle"]
+    stage_server_bundle(run_dir, args.loader, args.minecraft, server_bundle)
+    if args.loader == "neoforge" and "dependency" in runtime:
+        count = preseed_neoforge_runtime(root, run_dir, gradle_home, args.minecraft, runtime, args.offline)
+        print(f"Verified {count} pinned NeoForge installer libraries for Minecraft {args.minecraft}", flush=True)
 
-    gradle = args.gradle or root / ("gradlew.bat" if os.name == "nt" else "gradlew")
-    command = [str(gradle), f":{args.loader}:prodServer", f"-PminecraftVersion={args.minecraft}",
-               f"-P{args.loader}RunDirectory={run_dir.as_posix()}", "--console=plain", "--no-daemon"]
-    if args.loader == "fabric":
-        command.append("--info")  # Capture the actual -Dfabric.addMods paths used by Loom's launcher.
-    if args.gradle_user_home:
-        command.extend(("-g", str(args.gradle_user_home.resolve())))
-    if args.offline:
-        command.append("--offline")
+    command = production_command(root, args.loader, args.minecraft, run_dir, launcher=args.gradle,
+                                 custom_home=args.gradle_user_home, offline=args.offline, staged=requested, runtime=runtime)
     if args.moonrise:
         command.append(f"-PcompatibilityMod={moonrise.resolve().as_posix()}")
     creation = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
@@ -389,12 +632,17 @@ def exercise(args: argparse.Namespace, root: Path, run_dir: Path, report: dict) 
 
     try:
         wait_for(rf"EClean Modern enabled\. loader={label}", 360 if args.loader == "neoforge" else 240)
+        exact_server = re.compile(rf"Starting minecraft server version {re.escape(args.minecraft)}\s*$")
+        if not any(exact_server.search(line) for line in transcript):
+            raise RuntimeError("The production server did not start the requested Minecraft version")
         report["production"] = verify_production(root, run_dir, gradle_home, args.loader,
                                                   args.minecraft, artifact, server_bundle, versions,
                                                   loaded_mods=fabric_mod_paths(transcript) if args.loader == "fabric" else None,
                                                   expected_artifact_sha256=report["artifact_sha256"],
-                                                  compatibility_mods=compatibility_mods)
+                                                  compatibility_mods=compatibility_mods, runtime=runtime)
         report["checks"].append("packaged_artifact_and_pinned_dependencies")
+        if requested is not None:
+            report["checks"].append("staged_artifact_and_exact_minecraft_version")
         # No clients connect. Automatic cleanup must keep the native game ticking after the
         # configured one-second empty-server pause threshold has elapsed.
         send("time query gametime")
