@@ -1,3 +1,25 @@
+import groovy.json.JsonSlurper
+import java.util.zip.ZipFile
+
+def crossVersion = providers.gradleProperty('crossVersionMod').map { it.toBoolean() }.getOrElse(false)
+def game = providers.gradleProperty('minecraftVersion').getOrElse('26.1.2')
+def bridgePrefix = 'org/meowcat/eclean/mod/compat/v264/'
+def legacyBridge = 'org/meowcat/eclean/mod/compat/legacy/LegacyNativeBridge.class'
+def modernBridge = "${bridgePrefix}Mc264NativeBridge.class"
+def compatManifest = rootProject.file('.github/mod-compatibility.json')
+def crossGames = crossVersion ? new JsonSlurper().parse(compatManifest)['cross-version'][project.name] : []
+def modernClasses = rootProject.file('mod-common/build/26.4/classes/kotlin/main')
+
+if (crossVersion) {
+    if (game != '26.1.2') throw new GradleException('Cross-version mods must be compiled against the 26.1.2 baseline')
+    if (!crossGames || crossGames != crossGames.unique(false) || !crossGames.containsAll([game, '26.4']) ||
+        !crossGames.every { it ==~ /26\.[1-4](?:\.[0-9]+)?/ }) {
+        throw new GradleException("Invalid ${project.name} cross-version Minecraft allowlist")
+    }
+}
+ext.crossVersionModEnabled = crossVersion
+ext.crossVersionModGames = crossGames
+
 // Common JVM dependencies are private to each packaged mod. Loader APIs stay external.
 tasks.named('shadowJar') {
     relocate('kotlin', 'org.meowcat.eclean.relocate.kotlin')
@@ -14,4 +36,40 @@ tasks.named('shadowJar') {
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
     }
     mergeServiceFiles()
+
+    if (crossVersion) {
+        inputs.file(compatManifest)
+        setPreserveFileTimestamps(false)
+        setReproducibleFileOrder(true)
+        from(modernClasses) { include("${bridgePrefix}**/*.class") }
+        doFirst {
+            if (!new File(modernClasses, modernBridge).isFile()) {
+                throw new GradleException('Build :mod-common:check with -PminecraftVersion=26.4 before assembling cross-version mods')
+            }
+        }
+        doLast {
+            new ZipFile(archiveFile.get().asFile).withCloseable { archive ->
+                def entries = Collections.list(archive.entries()).findAll { !it.isDirectory() }.collect { it.name }
+                def ownMetadata = project.name == 'fabric' ? 'fabric.mod.json' : 'META-INF/neoforge.mods.toml'
+                def foreignMetadata = project.name == 'fabric' ? 'META-INF/neoforge.mods.toml' : 'fabric.mod.json'
+                if (entries.size() != entries.toSet().size() ||
+                    !entries.containsAll([legacyBridge, modernBridge.toString(), ownMetadata, 'eclean.mod.mixins.json']) ||
+                    entries.any { it == foreignMetadata || it.startsWith('net/minecraft/') || it.contains('jarjar/') }) {
+                    throw new GradleException('Cross-version mod does not contain exactly the expected loader and native bridges')
+                }
+                def descriptor = archive.getInputStream(archive.getEntry(ownMetadata)).withCloseable { it.getText('UTF-8') }
+                if (project.name == 'fabric') {
+                    def actual = new JsonSlurper().parseText(descriptor).depends.minecraft
+                    if (actual != crossGames.collect { "=$it".toString() }) {
+                        throw new GradleException('Fabric artifact Minecraft predicates do not match its test matrix')
+                    }
+                } else {
+                    def expected = crossGames.collect { "[$it]" }.join(',')
+                    if (!descriptor.readLines().join('\n').contains("modId=\"minecraft\"\ntype=\"required\"\nversionRange=\"$expected\"")) {
+                        throw new GradleException('NeoForge artifact Minecraft range does not match its test matrix')
+                    }
+                }
+            }
+        }
+    }
 }

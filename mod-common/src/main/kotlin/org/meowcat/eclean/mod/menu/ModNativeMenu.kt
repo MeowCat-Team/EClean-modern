@@ -9,6 +9,7 @@ import net.minecraft.world.inventory.ContainerInput
 import net.minecraft.world.inventory.MenuType
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
+import org.meowcat.eclean.mod.compat.NativeAbi
 import java.util.UUID
 
 internal enum class MenuClick { LEFT, RIGHT, SHIFT_LEFT }
@@ -35,14 +36,15 @@ internal class ModNativeMenu(
     val displaySize: Int get() = display.containerSize
 
     init {
+        val native = NativeAbi.bridge
         for (row in 0 until screen.rows) for (column in 0 until 9) {
-            addSlot(newDisplaySlot(display, row * 9 + column, 8 + column * 18, 18 + row * 18))
+            addSlot(native.newDisplaySlot(display, row * 9 + column, 8 + column * 18, 18 + row * 18))
         }
         val top = screen.rows * 18 + 31
         for (row in 0 until 3) for (column in 0 until 9) {
-            addSlot(newInventorySlot(inventory, column + (row + 1) * 9, 8 + column * 18, top + row * 18))
+            addSlot(native.newInventorySlot(inventory, column + (row + 1) * 9, 8 + column * 18, top + row * 18))
         }
-        for (column in 0 until 9) addSlot(newHotbarSlot(inventory, column, 8 + column * 18, top + 58))
+        for (column in 0 until 9) addSlot(native.newHotbarSlot(inventory, column, 8 + column * 18, top + 58))
         screen.render(this)
     }
 

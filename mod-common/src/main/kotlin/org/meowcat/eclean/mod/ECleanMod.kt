@@ -9,6 +9,7 @@ import net.minecraft.resources.Identifier
 import net.minecraft.server.MinecraftServer
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.item.ItemEntity
+import org.meowcat.eclean.mod.compat.NativeAbi
 import org.meowcat.eclean.mod.menu.TrashSearchAction
 import org.slf4j.LoggerFactory
 
@@ -27,10 +28,11 @@ object ECleanMod {
     }
 
     fun registerCommands(dispatcher: CommandDispatcher<CommandSourceStack>) {
+        val native = NativeAbi.bridge
         val root = dispatcher.register(Commands.literal("eclean")
             .executes { active?.commands?.execute(it.source, "") ?: 0 }
-            .then(Commands.argument("arguments", greedyStringArgument())
-                .suggests(commandSuggestion { player, builder ->
+            .then(Commands.argument("arguments", native.greedyStringArgument())
+                .suggests(native.commandSuggestion { player, builder ->
                     active?.commands?.suggest(player, builder) ?: builder.buildFuture()
                 })
                 .executes { active?.commands?.execute(it.source, StringArgumentType.getString(it, "arguments")) ?: 0 }))

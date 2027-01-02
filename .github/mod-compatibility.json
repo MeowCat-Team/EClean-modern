@@ -1,4 +1,28 @@
 {
+  "cross-version": {
+    "fabric": ["26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"],
+    "neoforge": ["26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"]
+  },
+  "runtime": {
+    "26.1": {
+      "compile": "26.1.2",
+      "server": {"sha1": "3872a7f07a1a595e651aef8b058dfc2bb3772f46", "url": "https://piston-data.mojang.com/v1/objects/3872a7f07a1a595e651aef8b058dfc2bb3772f46/server.jar"},
+      "fabric": {"version": "0.155.3+26.1.2", "sha256": "7fe7bea3dbb7b2e9ff998ab583130cd62fab22ab8a5229656ff14b2e648c91dd"},
+      "neoforge": {"version": "26.1.0.19-beta", "sha256": "8fba9309b78ffb14a3791ed64a42b28a4bc924bb38942046949d8b0c7ebd6cc0"}
+    },
+    "26.1.1": {
+      "compile": "26.1.2",
+      "server": {"sha1": "49c8195703ad0ba4f0a4efbccfd85a4a8ca57431", "url": "https://piston-data.mojang.com/v1/objects/49c8195703ad0ba4f0a4efbccfd85a4a8ca57431/server.jar"},
+      "fabric": {"version": "0.155.3+26.1.2", "sha256": "7fe7bea3dbb7b2e9ff998ab583130cd62fab22ab8a5229656ff14b2e648c91dd"},
+      "neoforge": {"version": "26.1.1.15-beta", "sha256": "210855229fb30c2378e3734902c1d07ff62ed97ff55baac21e57f42594b7c063"}
+    },
+    "26.4.1": {
+      "compile": "26.4",
+      "server": {"sha1": "20079a472e74225dc17f924ae69eb7710b372f58", "url": "https://piston-data.mojang.com/v1/objects/20079a472e74225dc17f924ae69eb7710b372f58/server.jar"},
+      "fabric": {"version": "0.170.1+26.4.1", "sha256": "f12968c58ba86ada3840f3cab59db7e695974498b7aa85f7b8c759201a1f977b"},
+      "neoforge": {"version": "26.4.1.13-beta", "sha256": "6cfff1c87b691153fc23a88c17e2f44daf53104f3bad9640e7b81284f4dcefc4"}
+    }
+  },
   "moonrise": {
     "26.2": {
       "fabric": {

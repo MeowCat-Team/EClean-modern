@@ -10,6 +10,8 @@ apply(from = rootProject.file("gradle/convention/eclean-mod.gradle"))
 apply(from = rootProject.file("gradle/convention/eclean-mod-shading.gradle"))
 
 val minecraftVersion = providers.gradleProperty("minecraftVersion").getOrElse("26.1.2")
+val crossVersionMod = extra["crossVersionModEnabled"] as Boolean
+val crossVersionGames = (extra["crossVersionModGames"] as List<*>).map { it.toString() }
 val fabricApiVersion = when (minecraftVersion) {
     "26.1.2" -> libs.versions.fabric.api.mc2612.get()
     "26.2" -> libs.versions.fabric.api.mc262.get()
@@ -60,7 +62,19 @@ dependencies {
 tasks.register<net.fabricmc.loom.task.prod.ServerProductionRunTask>("prodServer") {
     description = "Runs the packaged EClean Fabric mod and required APIs on the production launcher."
     installerVersion.set(libs.versions.fabric.installer)
-    mods.setFrom(tasks.shadowJar.flatMap { it.archiveFile }, productionMods)
+    val packaged = providers.gradleProperty("fabricSmokeArtifact").map { file(it) }
+    val smokeApi = providers.gradleProperty("fabricSmokeApi").map { file(it) }
+    val smokeGame = providers.gradleProperty("modSmokeMinecraft")
+    if (smokeGame.isPresent) {
+        require(packaged.isPresent && smokeApi.isPresent) { "An alternate Fabric runtime needs the packaged mod and the pinned API" }
+        this.minecraftVersion.set(smokeGame)
+        installPropertiesJar.set(layout.buildDirectory.file("server_properties-smoke-${smokeGame.get()}.jar"))
+    }
+    if (packaged.isPresent) {
+        if (smokeApi.isPresent) mods.setFrom(packaged, smokeApi)
+        else mods.setFrom(packaged, productionMods)
+    }
+    else mods.setFrom(tasks.shadowJar.flatMap { it.archiveFile }, productionMods)
     providers.gradleProperty("compatibilityMod").orNull?.let { mods.from(file(it)) }
     runDir.set(providers.gradleProperty("fabricRunDirectory")
         .map { layout.projectDirectory.dir(it) }
@@ -78,16 +92,24 @@ tasks {
         val properties = mapOf(
             "version" to project.version,
             "minecraftVersion" to minecraftVersion,
+            "crossVersionGames" to crossVersionGames,
             "fabricLoaderVersion" to libs.versions.fabric.loader.get(),
             "fabricApiVersion" to fabricApiVersion,
         )
         inputs.properties(properties)
-        filesMatching("fabric.mod.json") { expand(properties) }
+        filesMatching("fabric.mod.json") {
+            if (crossVersionMod) {
+                val predicate = crossVersionGames.joinToString(prefix = "[", postfix = "]") { "\"=$it\"" }
+                filter { line: String -> line.replace("\"minecraft\": \"\${minecraftVersion}\"", "\"minecraft\": $predicate") }
+            }
+            expand(properties)
+        }
     }
     jar { archiveClassifier.set("dev") }
     shadowJar {
         configurations = listOf(bundledLibraries)
-        archiveFileName.set("EClean-Modern-${project.version}-fabric-mc$minecraftVersion.jar")
+        val suffix = if (crossVersionMod) "fabric" else "fabric-mc$minecraftVersion"
+        archiveFileName.set("EClean-Modern-${project.version}-$suffix.jar")
         archiveClassifier.set("")
     }
     build { dependsOn(shadowJar) }

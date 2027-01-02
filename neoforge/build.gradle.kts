@@ -10,6 +10,8 @@ apply(from = rootProject.file("gradle/convention/eclean-mod.gradle"))
 apply(from = rootProject.file("gradle/convention/eclean-mod-shading.gradle"))
 
 val minecraftVersion = providers.gradleProperty("minecraftVersion").getOrElse("26.1.2")
+val crossVersionMod = extra["crossVersionModEnabled"] as Boolean
+val crossVersionGames = (extra["crossVersionModGames"] as List<*>).map { it.toString() }
 val neoforgeVersion = when (minecraftVersion) {
     "26.1.2" -> libs.versions.neoforge.mc2612.get()
     "26.2" -> libs.versions.neoforge.mc262.get()
@@ -64,19 +66,25 @@ val productionRunDirectory = providers.gradleProperty("neoforgeRunDirectory")
     .map { layout.projectDirectory.dir(it) }
     .orElse(layout.projectDirectory.dir("run/production-$minecraftVersion"))
 val productionJava = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) }
+val smokeInstaller = providers.gradleProperty("neoforgeSmokeInstaller").map { file(it) }
+val smokeVersion = providers.gradleProperty("neoforgeSmokeVersion")
+val runtimeNeoForge = smokeVersion.getOrElse(neoforgeVersion)
+require(smokeInstaller.isPresent == smokeVersion.isPresent &&
+    (!smokeInstaller.isPresent || providers.gradleProperty("neoforgeSmokeArtifact").isPresent)) {
+    "An alternate NeoForge runtime needs the packaged mod and the pinned installer/version"
+}
 
 val installProductionServer = tasks.register<JavaExec>("installProductionServer") {
     description = "Installs the checksum-verified, fixed NeoForge production server into its run directory."
-    classpath = productionInstaller
+    classpath = if (smokeInstaller.isPresent) files(smokeInstaller) else productionInstaller
     mainClass.set("net.minecraftforge.installer.SimpleInstaller")
     javaLauncher.set(productionJava)
-    inputs.property("neoforgeVersion", neoforgeVersion)
-    inputs.files(productionInstaller)
+    inputs.property("neoforgeVersion", runtimeNeoForge)
     outputs.file(productionRunDirectory.map {
-        it.file("libraries/net/neoforged/neoforge/$neoforgeVersion/win_args.txt")
+        it.file("libraries/net/neoforged/neoforge/$runtimeNeoForge/win_args.txt")
     })
     outputs.file(productionRunDirectory.map {
-        it.file("libraries/net/neoforged/neoforge/$neoforgeVersion/unix_args.txt")
+        it.file("libraries/net/neoforged/neoforge/$runtimeNeoForge/unix_args.txt")
     })
     doFirst {
         val directory = productionRunDirectory.get().asFile
@@ -86,8 +94,9 @@ val installProductionServer = tasks.register<JavaExec>("installProductionServer"
     }
 }
 val prepareProductionMods = tasks.register<Copy>("prepareProductionMods") {
-    dependsOn(tasks.shadowJar)
-    from(tasks.shadowJar.flatMap { it.archiveFile }, productionMods)
+    val packaged = providers.gradleProperty("neoforgeSmokeArtifact").map { file(it) }
+    if (packaged.isPresent) from(packaged, productionMods)
+    else from(tasks.shadowJar.flatMap { it.archiveFile }, productionMods)
     providers.gradleProperty("compatibilityMod").orNull?.let { from(file(it)) }
     into(productionRunDirectory.map { it.dir("mods") })
 }
@@ -102,7 +111,7 @@ tasks.register<Exec>("prodServer") {
         commandLine(
             productionJava.get().executablePath.asFile.absolutePath,
             "-Xms512M", "-Xmx2G",
-            "@libraries/net/neoforged/neoforge/$neoforgeVersion/$arguments",
+            "@libraries/net/neoforged/neoforge/$runtimeNeoForge/$arguments",
             "nogui",
         )
     }
@@ -113,9 +122,10 @@ tasks {
         filteringCharset = Charsets.UTF_8.name()
         val properties = mapOf(
             "version" to project.version,
-            "minecraftVersion" to minecraftVersion,
-            "neoforgeVersion" to neoforgeVersion,
-            "neoforgeVersionRange" to "[$neoforgeVersion,${when (minecraftVersion) {
+            "minecraftVersionRange" to (if (crossVersionMod) crossVersionGames else listOf(minecraftVersion))
+                .joinToString(",") { "[$it]" },
+            // NeoForge itself enforces that its build and the running Minecraft match.
+            "neoforgeVersionRange" to if (crossVersionMod) "[26.1.0.19-beta,26.5)" else "[$neoforgeVersion,${when (minecraftVersion) {
                 "26.1.2" -> "26.1.3"
                 "26.2" -> "26.3"
                 "26.3" -> "26.4"
@@ -128,7 +138,8 @@ tasks {
     jar { archiveClassifier.set("dev") }
     shadowJar {
         configurations = listOf(bundledLibraries)
-        archiveFileName.set("EClean-Modern-${project.version}-neoforge-mc$minecraftVersion.jar")
+        val suffix = if (crossVersionMod) "neoforge" else "neoforge-mc$minecraftVersion"
+        archiveFileName.set("EClean-Modern-${project.version}-$suffix.jar")
         archiveClassifier.set("")
     }
     build { dependsOn(shadowJar) }
