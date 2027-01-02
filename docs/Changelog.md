@@ -7,6 +7,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+- **Cross-version server mods**: Fabric and NeoForge each use one server JAR across their listed Minecraft versions. Install only the JAR for your loader; Fabric still needs the matching Fabric API. The Paper/Folia/Purpur/Velocity Universal package is unchanged.
+
 ## 0.4.0
 
 **Universal JAR · Minecraft 1.21.5–26.4**

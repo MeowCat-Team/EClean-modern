@@ -7,6 +7,10 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 并遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 版本规范。
 
+## 未发布
+
+- **跨版本服务端模组**：Fabric 和 NeoForge 各用一份 JAR 支持其标注的 Minecraft 版本。只安装对应加载器的 JAR；Fabric 仍需匹配的 Fabric API。Paper／Folia／Purpur／Velocity 通用插件包不变。
+
 ## 0.4.0
 
 **Universal JAR · Minecraft 1.21.5–26.4**
