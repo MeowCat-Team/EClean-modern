@@ -9,7 +9,6 @@ import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.ModContainer
 import net.neoforged.fml.loading.FMLPaths
 import net.neoforged.neoforge.event.RegisterCommandsEvent
-import net.neoforged.neoforge.event.entity.player.CustomClickActionEvent
 import net.neoforged.neoforge.event.entity.player.PlayerEvent
 import net.neoforged.neoforge.event.server.ServerStartedEvent
 import net.neoforged.neoforge.event.server.ServerStoppingEvent
@@ -53,12 +52,6 @@ class NeoForgeLoaderHooks(container: ModContainer) : ModLoaderHooks {
     @SubscribeEvent
     fun playerQuit(event: PlayerEvent.PlayerLoggedOutEvent) {
         (event.entity as? ServerPlayer)?.let(ECleanMod::playerQuit)
-    }
-
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
-    fun onDialogResponse(event: CustomClickActionEvent) {
-        val player = event.player ?: return
-        if (ECleanMod.handleDialogAction(player, event.identifier, event.payload)) event.isCanceled = true
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

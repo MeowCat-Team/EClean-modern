@@ -11,5 +11,6 @@ class ECleanNeoForge(container: ModContainer) {
     init {
         val hooks = NeoForgeLoaderHooks(container)
         NeoForge.EVENT_BUS.register(hooks)
+        NeoForgeDialogSupport.registerOptionalListener()
     }
 }

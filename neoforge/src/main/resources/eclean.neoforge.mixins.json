@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "org.meowcat.eclean.neoforge.mixin",
   "compatibilityLevel": "JAVA_25",
-  "server": ["ItemEntityAgeAccessor"],
+  "server": ["ItemEntityAgeAccessor", "DialogResponseMixin"],
   "injectors": {"defaultRequire": 1}
 }
