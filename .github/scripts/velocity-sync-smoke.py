@@ -32,6 +32,7 @@ PLATFORMS = {"paper": "Paper", "folia": "Folia", "purpur": "Purpur", "fabric": "
 MODS = ("fabric", "neoforge")
 MOD_GAMES = ("26.1.2", "26.2", "26.3", "26.4")
 TOKEN_ENV = "ECLEAN_VELOCITY_SMOKE_TOKEN"
+ROLLOUT_TOKEN_ENV = "ECLEAN_VELOCITY_SMOKE_ROLLOUT_TOKEN"
 INITIAL_LOCAL, EDITED_LOCAL, FIRST_POLICY, SECOND_POLICY = 777, 888, 432, 543
 POLL_SECONDS = 5
 BACKEND_MOTD = "EClean test backend (loopback only)"
@@ -40,7 +41,7 @@ FLAGS = "drop: {enabled: false}\nliving: {enabled: false}\nchunkDensity: {enable
 ALLOW = "mode: allowlist\nservers: [lobby]\n"
 DENY = "mode: denylist\nservers: [lobby]\n"
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
-REVIEW_TOKEN = re.compile(r"(/?eclnetwork config (?:publish|rollback \d+) )[0-9a-f]{64}\b")
+REVIEW_TOKEN = re.compile(r"(/?eclnetwork config (?:publish|rollback \d+|rollout (?:start [a-z0-9_,.\-]+|promote|rollback)) )[0-9a-f]{64}\b")
 FATAL = re.compile(
     r"Error occurred while (?:enabling|disabling) EClean|Could not load .*EClean|InvalidPluginException|"
     r"EClean network configuration was not started|Exception executing command|"
@@ -78,15 +79,14 @@ def require(condition: bool, message: str) -> None:
         raise RuntimeError(message)
 
 
-def reserve_ports() -> tuple[int, int, int]:
-    # Reserve all three simultaneously so separate requests cannot return the same port.
+def reserve_ports(count: int = 3) -> tuple[int, ...]:
+    # Reserve all simultaneously so separate requests cannot return the same port.
     # Servers cannot inherit these sockets; an intervening bind is treated as a test failure.
     with ExitStack() as stack:
-        sockets = [stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) for _ in range(3)]
+        sockets = [stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM)) for _ in range(count)]
         for sock in sockets:
             sock.bind(("127.0.0.1", 0))
-        proxy, backend, pull = (sock.getsockname()[1] for sock in sockets)
-        return proxy, backend, pull
+        return tuple(sock.getsockname()[1] for sock in sockets)
 
 
 class NoServerRedirects(HTTPRedirectHandler):
@@ -310,17 +310,18 @@ def jar_command(jar: Path, heap: str, *options: str) -> list[str]:
 
 
 class Console:
-    def __init__(self, cmd: list[str], cwd: Path, log: Path, credential: str | None, stop: str | None):
-        self.log, self.stop, self.credential = log, stop, credential
+    def __init__(self, cmd: list[str], cwd: Path, log: Path, credential: str | dict[str, str] | None, stop: str | None):
+        credentials = credential if isinstance(credential, dict) else ({TOKEN_ENV: credential} if credential else {})
+        self.log, self.stop, self.credentials = log, stop, tuple(credentials.values())
         self.changed = threading.Condition()
         self.lines: list[str] = []
         self.ended = False
         self.reader_error: Exception | None = None
         self.leaked = False
         flags = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
-        env = {name: value for name, value in os.environ.items() if name.upper() != TOKEN_ENV}
-        if credential is not None:
-            env[TOKEN_ENV] = credential
+        env = {name: value for name, value in os.environ.items()
+               if name.upper() not in (TOKEN_ENV, ROLLOUT_TOKEN_ENV)}
+        env.update(credentials)
         self.process = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
                                         env=env, **flags)
@@ -333,9 +334,10 @@ class Console:
             with self.process.stdout, self.log.open("w", encoding="utf-8", buffering=1) as output:
                 for raw in self.process.stdout:
                     line = ANSI.sub("", raw)
-                    if self.credential is not None and self.credential in line:
-                        self.leaked = True
-                        line = line.replace(self.credential, "[redacted]")
+                    for credential in self.credentials:
+                        if credential in line:
+                            self.leaked = True
+                            line = line.replace(credential, "[redacted]")
                     output.write(REVIEW_TOKEN.sub(r"\1[redacted]", line))
                     with self.changed:
                         self.lines.append(line)
@@ -423,7 +425,7 @@ class Console:
 
 
 @contextmanager
-def running(cmd: list[str], cwd: Path, log: Path, credential: str, stop: str):
+def running(cmd: list[str], cwd: Path, log: Path, credential: str | dict[str, str], stop: str):
     console = Console(cmd, cwd, log, credential, stop)
     try:
         yield console
@@ -437,7 +439,8 @@ def running(cmd: list[str], cwd: Path, log: Path, credential: str, stop: str):
         console.finish(check_exit=True)
 
 
-def setup_proxy(directory: Path, server: Path, artifact: Path, proxy_port: int, backend_port: int, sync_port: int) -> Path:
+def setup_proxy(directory: Path, server: Path, artifact: Path, proxy_port: int, backend_port: int, sync_port: int,
+                *, secondary_port: int | None = None) -> Path:
     with ZipFile(server) as jar:
         config_version = tomllib.loads(jar.read("default-velocity.toml").decode("utf-8"))["config-version"]
     write(directory / "velocity.toml", (
@@ -446,6 +449,7 @@ def setup_proxy(directory: Path, server: Path, artifact: Path, proxy_port: int, 
         'online-mode = false\nplayer-info-forwarding-mode = "NONE"\nforwarding-secret-file = "forwarding.secret"\n'
         '[ping-passthrough]\nversion = false\ndescription = false\n'
         f'[servers]\nlobby = "127.0.0.1:{backend_port}"\ntry = ["lobby"]\n'
+        + (f'survival = "127.0.0.1:{secondary_port}"\n' if secondary_port is not None else "") +
         '[forced-hosts]\n[advanced]\nlog-command-executions = false\n[query]\nenabled = false\n'
     ))
     # Keep only our redacted stdout log, not an extra native log with preview confirmation tokens.
@@ -456,9 +460,10 @@ def setup_proxy(directory: Path, server: Path, artifact: Path, proxy_port: int, 
     ))
     write(directory / "plugins/bStats/config.txt", "enabled=false\n")
     sync = directory / "plugins/eclean/config-sync"
+    secondary = f", survival: {ROLLOUT_TOKEN_ENV}" if secondary_port is not None else ""
     write(sync / "settings.yml", (f"enabled: true\nbind: 127.0.0.1\nport: {sync_port}\n"
-                                  f"backends: {{lobby: {TOKEN_ENV}}}\n"))
-    write(sync / "draft/scope.yml", ALLOW)
+                                  f"backends: {{lobby: {TOKEN_ENV}{secondary}}}\n"))
+    write(sync / "draft/scope.yml", ALLOW if secondary_port is None else "mode: allowlist\nservers: [lobby, survival]\n")
     write(sync / "draft/default.yml", policy(FIRST_POLICY))
     shutil.copyfile(artifact, directory / "plugins" / artifact.name)
     return sync
@@ -473,7 +478,8 @@ def local_policy(interval: int) -> str:
             "advanced: {update: {enabled: false}, bStats: {enabled: false}, papi: {enabled: false}}\n")
 
 
-def setup_backend(directory: Path, platform: str, backend_port: int, sync_port: int) -> Path:
+def setup_backend(directory: Path, platform: str, backend_port: int, sync_port: int,
+                  *, server_id: str = "lobby", token_env: str = TOKEN_ENV) -> Path:
     write(directory / "eula.txt", "eula=true\n")
     write(directory / "server.properties", (
         f"online-mode=false\nserver-ip=127.0.0.1\nserver-port={backend_port}\n"
@@ -492,8 +498,8 @@ def setup_backend(directory: Path, platform: str, backend_port: int, sync_port: 
     data = directory / ("config/eclean" if platform in MODS else "plugins/EClean-Modern")
     write(data / "config.yml", "profile: normal\n")
     write(data / "config/normal/config.yml", local_policy(INITIAL_LOCAL))
-    write(data / "sync.yml", (f"enabled: true\nendpoint: http://127.0.0.1:{sync_port}\nserver-id: lobby\n"
-                              f"token-env: {TOKEN_ENV}\npoll-seconds: {POLL_SECONDS}\n"))
+    write(data / "sync.yml", (f"enabled: true\nendpoint: http://127.0.0.1:{sync_port}\nserver-id: {server_id}\n"
+                               f"token-env: {token_env}\npoll-seconds: {POLL_SECONDS}\n"))
     return data
 
 
@@ -550,19 +556,21 @@ def publish(proxy: Console, revision: int, *, rollback: int | None = None, revie
     proxy.command(f"eclnetwork config {instruction} {token}", rf"Published revision {revision}\b{suffix}")
 
 
-def await_status(proxy: Console, expected: str, timeout: float = 55) -> None:
+def await_status(proxy: Console, expected: str, timeout: float = 55, *, server_id: str = "lobby") -> None:
     until = time.monotonic() + timeout
     pattern = re.compile(expected)
     while time.monotonic() < until:
-        status = proxy.command("eclnetwork config status", r"lobby:[^\r\n]*").group(0)
+        status = proxy.command("eclnetwork config status", rf"{re.escape(server_id)}:[^\r\n]*").group(0)
         if pattern.search(status):
             return
         time.sleep(0.7)
     raise RuntimeError(f"Backend status did not match {expected!r}; see {proxy.log}")
 
 
-def verify_applied(proxy: Console, backend: Console, cache: Path, revision: int, interval: int) -> None:
-    await_status(proxy, rf"lobby: current, target {revision}, applied {revision}\b.*applied \(reported revision {revision}\)")
+def verify_applied(proxy: Console, backend: Console, cache: Path, revision: int, interval: int,
+                   *, server_id: str = "lobby") -> None:
+    await_status(proxy, rf"{re.escape(server_id)}: current, target {revision}, applied {revision}\b.*applied \(reported revision {revision}\)",
+                 server_id=server_id)
     verify_cache(cache, revision, interval)
     verify_effective(backend, interval)
 
@@ -734,6 +742,108 @@ def exercise(args: argparse.Namespace, pins: dict, game: str, scratch: Path, rep
     checks.append("clean_shutdown_and_unmodified_release_artifacts")
 
 
+def exercise_rollout(args: argparse.Namespace, pins: dict, game: str, scratch: Path, report: dict) -> None:
+    """Run two genuine Paper backends with distinct credentials through the staging operations."""
+    platform = "paper"
+    port, lobby_port, sync_port, survival_port = reserve_ports(4)
+    proxy_dir = scratch / "proxy"
+    credentials = {TOKEN_ENV: secrets.token_urlsafe(40), ROLLOUT_TOKEN_ENV: secrets.token_urlsafe(40)}
+    artifact = packaged_artifact("velocity", game, paper_smoke.project_version(ROOT))
+    sha = mod_smoke.digest(artifact)
+    report["artifacts"] = {artifact.relative_to(ROOT).as_posix(): sha}
+    v = pins["velocity"]
+    proxy_jar = pinned_server(v, ROOT / ".local/velocity-sync-smoke", args.offline,
+                              platform="velocity", version=v["version"])
+    paper = pinned_server(pins[platform][game], ROOT / ".local/paper-compatibility/servers", args.offline,
+                          platform=platform, version=game)
+    draft = setup_proxy(proxy_dir, proxy_jar, artifact, port, lobby_port, sync_port, secondary_port=survival_port) / "draft"
+    initial_scope = (draft / "scope.yml").read_bytes()
+    proxy_cmd = jar_command(proxy_jar, "512M", f"-Dlog4j.configurationFile={(proxy_dir / 'console-log4j2.xml').as_uri()}")
+    paper_cmd = jar_command(paper, "1024M", "-XX:ActiveProcessorCount=3") + ["--nogui"]
+    config = {}
+    for name, server_port, variable in (("lobby", lobby_port, TOKEN_ENV), ("survival", survival_port, ROLLOUT_TOKEN_ENV)):
+        directory = scratch / name
+        data = setup_backend(directory, platform, server_port, sync_port, server_id=name, token_env=variable)
+        installed = directory / "plugins" / artifact.name
+        shutil.copyfile(artifact, installed)
+        require(mod_smoke.digest(installed) == sha, f"{name} does not have the tested JAR")
+        paperclip_bundle(paper, directory, game, gradle_home(args), args.offline)
+        config[name] = (directory, data / "sync-cache.json", server_port, {variable: credentials[variable]})
+    require(mod_smoke.digest(proxy_dir / "plugins" / artifact.name) == sha, "Proxy does not have the tested JAR")
+
+    @contextmanager
+    def backend(name, log):
+        directory, _, server_port, env = config[name]
+        with running(paper_cmd, directory, scratch / log, env, "stop") as server:
+            backend_ready(server, platform, game, server_port)
+            yield server
+
+    @contextmanager
+    def proxy_process(log):
+        with running(proxy_cmd, proxy_dir, scratch / log, credentials, "shutdown") as proxy:
+            proxy_ready(proxy, port, sync_port)
+            yield proxy
+
+    def check(proxy, name, server, revision, interval):
+        verify_applied(proxy, server, config[name][1], revision, interval, server_id=name)
+
+    def review(proxy, preview, operation):
+        return proxy.command(f"eclnetwork config rollout {preview}",
+                             rf"/eclnetwork config rollout {re.escape(operation)} ([0-9a-f]{{64}})\b").group(1)
+
+    def approve(proxy, preview, operation, revision):
+        token = review(proxy, preview, operation)
+        proxy.command(f"eclnetwork config rollout {operation} {token}", rf"Published revision {revision}\b")
+
+    def reject_promotion(proxy):
+        token = review(proxy, "promote", "promote")
+        proxy.command(f"eclnetwork config rollout promote {token}", r"EClean: .*(?:[Cc]anar|acknowledg|report)", 20)
+
+    checks = report["checks"]
+    with backend("survival", "survival.log") as survival:
+        with proxy_process("proxy.log") as proxy:
+            with backend("lobby", "lobby.log") as lobby:
+                publish(proxy, 1)
+                check(proxy, "lobby", lobby, 1, FIRST_POLICY)
+                check(proxy, "survival", survival, 1, FIRST_POLICY)
+            write(draft / "default.yml", policy(SECOND_POLICY))
+            approve(proxy, "preview lobby", "start lobby", 2)
+            # A reviewed plan still cannot be confirmed while a canary is offline.
+            reject_promotion(proxy)
+            verify_effective(survival, FIRST_POLICY)
+            verify_cache(config["survival"][1], 1, FIRST_POLICY)
+            checks.append("offline_canary_blocks_promotion_without_touching_survival")
+        with proxy_process("proxy-restart.log") as proxy:
+            reject_promotion(proxy)
+            with backend("lobby", "lobby-restart.log") as lobby:
+                check(proxy, "lobby", lobby, 2, SECOND_POLICY)
+                verify_cache(config["survival"][1], 1, FIRST_POLICY)
+                # Promotion uses the candidate frozen at start, not subsequently edited draft files.
+                write(draft / "default.yml", policy(888))
+                approve(proxy, "promote", "promote", 3)
+                check(proxy, "survival", survival, 3, SECOND_POLICY)
+                verify_cache(config["lobby"][1], 2, SECOND_POLICY)
+                checks.append("proxy_restart_retains_candidate_and_promotion_changes_only_remaining_backends")
+                approve(proxy, "rollback", "rollback", 4)
+                check(proxy, "lobby", lobby, 4, FIRST_POLICY)
+                check(proxy, "survival", survival, 4, FIRST_POLICY)
+                approve(proxy, "preview lobby", "start lobby", 5)
+                check(proxy, "lobby", lobby, 5, 888)
+                approve(proxy, "rollback", "rollback", 6)
+                check(proxy, "lobby", lobby, 6, FIRST_POLICY)
+                verify_effective(survival, FIRST_POLICY)
+                verify_cache(config["survival"][1], 4, FIRST_POLICY)
+                audit_start = proxy.offset()
+                proxy.send("eclnetwork config history 6")
+                proxy.wait(r"revision 6 at .*; operator: proxy console; rollout stage: aborted .*; targets: lobby\s*$",
+                           start=audit_start)
+                proxy.wait(r"^.*\bcleanup\.intervalSeconds\s*$", start=audit_start)
+                checks.append("promotion_can_be_reverted_and_abort_restores_only_canaries_with_operator_audit")
+    require((draft / "scope.yml").read_bytes() == initial_scope, "Rollout changed the administrator's server scope")
+    require(mod_smoke.digest(artifact) == sha, "The tested universal JAR changed during the rollout")
+    checks.append("scope_unchanged_and_all_three_real_processes_stopped_cleanly")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platform", choices=tuple(PLATFORMS))
@@ -741,7 +851,10 @@ def main() -> None:
     parser.add_argument("--gradle", type=Path, help="Gradle launcher for Fabric and NeoForge, default: the wrapper")
     parser.add_argument("--gradle-user-home", type=Path, help="Gradle user home and optional already-cached Mojang bundle")
     parser.add_argument("--offline", action="store_true", help="Use pinned cached server JARs and run Gradle offline; NeoForge requires a previous successful mod smoke for its runtime")
+    parser.add_argument("--rollout", action="store_true", help="Run two Paper backends through an isolated staged rollout instead")
     args = parser.parse_args()
+    if args.rollout and args.platform != "paper":
+        parser.error("The staged rollout scenario uses two Paper backends")
     pins = read_json(ROOT / ".github/velocity-sync-fixtures.json")
     game = args.minecraft or pins["defaults"][args.platform]
     allowed = MOD_GAMES if args.platform in MODS else pins[args.platform]
@@ -751,11 +864,12 @@ def main() -> None:
             parser.error(f"No official {args.platform} build is published for Minecraft {game}; cannot run this combination.")
         parser.error(f"No {args.platform} fixture for Minecraft {game}; use one of: {', '.join(allowed)}")
     WORK.mkdir(parents=True, exist_ok=True)
-    scratch = Path(tempfile.mkdtemp(prefix=f"{args.platform}-{game}-", dir=WORK))
+    label = f"{args.platform}-rollout" if args.rollout else args.platform
+    scratch = Path(tempfile.mkdtemp(prefix=f"{label}-{game}-", dir=WORK))
     report = {"platform": args.platform, "minecraft": game, "passed": False, "checks": []}
     print(f"Running Velocity + {PLATFORMS[args.platform]} {game} smoke: {scratch}", flush=True)
     try:
-        exercise(args, pins, game, scratch, report)
+        (exercise_rollout if args.rollout else exercise)(args, pins, game, scratch, report)
         report["passed"] = True
     except BaseException as failure:
         report["failure"] = f"{type(failure).__name__}: {failure}"

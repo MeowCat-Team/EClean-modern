@@ -60,5 +60,5 @@ On backends, the main command is `/eclean`, with `/ecl` as an alias. Commands re
 - [Commands and menus](docs/Commands.md): full command reference, item recovery, and cleanup history
 - [Configuration](docs/Configuration.md): profiles, protection rules, scheduling, and language
 - [Permissions](docs/Permissions.md)
-- [Velocity centralized configuration](docs/Velocity.md): review, publish and roll back backend cleanup rules
+- [Velocity centralized configuration](docs/Velocity.md): review and publish cleanup rules, stage changes on canary servers, and roll back only touched backends
 - [PlaceholderAPI variables](docs/Placeholders.md)

@@ -7,6 +7,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.4.0
+
+**Universal JAR · Minecraft 1.21.5–26.4**
+
+- **Staged configuration rollout**: send reviewed rules to selected Velocity backends without editing the server allowlist. Promote the frozen candidate manually only after every canary reports that it applied the staged revision. A rejection or missing report blocks promotion.
+- **Scoped rollback and audit**: restore the rules on only the servers touched by the rollout. Each stage records its operator, targets, and changed fields. See the [Velocity rollout guide](https://github.com/MeowCat-Team/EClean-modern/blob/v0.4.0/docs/Velocity.md#staged-rollout).
+- **Upgrade**: back up the proxy's `plugins/eclean/config-sync/state.json` and keep existing configs when replacing the old JAR. The new proxy reads Beta archives; older plugins cannot read archives written by 0.4.0.
+- **Downloads**: Paper, Folia, Purpur, and Velocity share one Java 25 Universal download. Fabric and NeoForge still use separate JARs for Minecraft `26.1.2`, `26.2`, `26.3`, and `26.4`.
+
 ## 0.4.0-beta.3
 
 **Universal JAR · Minecraft 1.21.5–26.4**

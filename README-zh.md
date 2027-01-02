@@ -60,5 +60,5 @@ Universal JAR 的下载条目标注 Minecraft **1.21.5–26.4**。各平台在�
 - [命令与菜单](docs/Commands-zh.md)：完整命令、回收操作和清理历史
 - [配置说明](docs/Configuration-zh.md)：预设、保护规则、调度和语言
 - [权限列表](docs/Permissions-zh.md)
-- [Velocity 集中配置](docs/Velocity-zh.md)：审核、下发及回滚各子服的清理规则
+- [Velocity 集中配置](docs/Velocity-zh.md)：审核清理规则，先发试点再推广，需要时只回滚动过的服
 - [PlaceholderAPI 占位符](docs/Placeholders-zh.md)

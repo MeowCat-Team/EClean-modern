@@ -57,12 +57,28 @@ Run these commands in the **Velocity console**, or in game with the proxy's `ecl
 | `/eclnetwork config preview` | Validate and review targets, exclusions and changes. Shows a confirmation token without publishing. |
 | `/eclnetwork config publish <token>` | Publish the reviewed plan. If files change or the token expires, preview again. |
 | `/eclnetwork config status` | Show desired revision, last check, applied revision and any backend rejection code. A missing report does not mean a successful application. |
-| `/eclnetwork config history` | List retained revisions. |
+| `/eclnetwork config history [revision]` | List retained revisions or show one revision's audit details. |
 | `/eclnetwork config rollback <revision>` | Preview a rollback. Confirm with `/eclnetwork config rollback <revision> <token>` to publish it as a new revision. |
 
-Saving a draft never publishes it. Rollback restores rules only for currently targeted backends present in the older revision. It neither re-enrolls excluded servers nor overwrites newer targets absent from that revision. Test a small allowlist before rolling out to the network.
+Saving a draft never publishes it. The ordinary revision rollback restores rules only for currently targeted backends present in the older revision. It neither re-enrolls excluded servers nor overwrites newer targets absent from that revision.
 
 Proxy admin messages are available in English and Simplified Chinese. They follow the player's language or the proxy JVM language for the console, falling back to English. Backend translations are unchanged.
+
+## Staged rollout
+
+Use a staged rollout when more than one already managed backend has rule changes. Create the initial baseline with ordinary `publish`, and keep the published server set unchanged when staging. The canaries must be a proper subset of the backends whose rules actually change. Changing which servers are managed is a separate publication.
+
+| Command | Behavior |
+| --- | --- |
+| `/eclnetwork config rollout preview survival-1,survival-2` | Preview the rule changes, the canaries, and the backends that will wait. |
+| `/eclnetwork config rollout start survival-1,survival-2 <token>` | Freeze the reviewed rules and offer them only to the selected canaries. Other backends keep their rules and target revision. |
+| `/eclnetwork config rollout status` | Show the rollout phase and which canaries applied, rejected, or have not reported. Use `config status` for each backend's last check and actual revision. |
+| `/eclnetwork config rollout promote [token]` | Preview promotion, then confirm it explicitly. Every canary must acknowledge the staged revision before the rest receive the frozen rules. |
+| `/eclnetwork config rollout rollback [token]` | Preview restoration, then confirm. Before promotion this restores only the canaries; after promotion it restores only the backends touched by that rollout. |
+
+Draft edits after `start` do not change the frozen plan. A rejection or a missing report for the staged revision blocks promotion; the proxy will never expand a rollout automatically. The plan survives a proxy restart, but canaries must report again before promotion. A rollback creates a higher revision even if a touched backend is temporarily offline. It restores configuration, not entities or items already removed. Finish or cancel the canary phase before doing an ordinary publish; a later publication ends the previous rollout's scoped rollback window. Use `config history <revision>` to see who ran a stage, its targets, and the changed fields.
+
+Back up `plugins/eclean/config-sync/state.json` before upgrading the proxy. Existing beta archives are read without resetting the publisher identity. Older plugin versions cannot read archives written by the new version. Do not replace a newer archive with an older copy: backends do not accept lower revisions.
 
 ## Outages, exclusions and local control
 

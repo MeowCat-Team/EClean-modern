@@ -7,6 +7,15 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 并遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/) 版本规范。
 
+## 0.4.0
+
+**Universal JAR · Minecraft 1.21.5–26.4**
+
+- **配置灰度发布**：不用改白名单，先把审核过的规则下发给 Velocity 试点服。所有试点都回报已应用本阶段版本后，才允许手动推广已冻结的配置；拒绝或未回报都会阻止推广。
+- **局部回滚与审计**：只恢复这次灰度动过的服，每阶段记录操作者、目标和变化字段。见 [Velocity 灰度指南](https://github.com/MeowCat-Team/EClean-modern/blob/v0.4.0/docs/Velocity-zh.md#灰度发布)。
+- **升级**：替换旧 JAR 前备份代理端 `plugins/eclean/config-sync/state.json`，保留现有配置。新版能读取 Beta 归档，旧版插件不能读取 0.4.0 写出的归档。
+- **下载**：Paper、Folia、Purpur、Velocity 共用一个 Java 25 Universal 下载；Fabric 和 NeoForge 仍按 Minecraft `26.1.2`、`26.2`、`26.3`、`26.4` 分别打包。
+
 ## 0.4.0-beta.3
 
 **Universal JAR · Minecraft 1.21.5–26.4**

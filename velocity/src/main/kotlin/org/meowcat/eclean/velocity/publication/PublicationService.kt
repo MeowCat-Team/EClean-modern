@@ -4,7 +4,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import org.meowcat.eclean.config.AtomicFiles
 import org.meowcat.eclean.sync.ManagedConfig
-import org.meowcat.eclean.sync.ManagedConfigCodec
 import org.meowcat.eclean.sync.SyncOffer
 import org.meowcat.eclean.sync.SyncOfferState
 import org.meowcat.eclean.sync.SyncOutcome
@@ -18,7 +17,7 @@ import java.util.HexFormat
 import java.util.UUID
 
 /** An operator-facing failure. Neither the message nor its cause carries draft or wire input. */
-class PublicationException(message: String) : IllegalStateException(message)
+class PublicationException(message: String, val reasonKey: String? = null) : IllegalStateException(message)
 
 enum class ChangeKind { ADDED, REMOVED, CHANGED, UNCHANGED }
 
@@ -32,11 +31,13 @@ data class BackendChange(
 data class PublicationPreview(
     val token: String,
     val baseRevision: Long?,
-    val targetServerIds: List<String>,
+    val targetServerIds: List<String>, // Immediate assignments, not the full reviewed candidate on a canary preview.
     val changes: List<BackendChange>,
     val rollbackOf: Long?,
     val excludedServerIds: List<String>,
     val managedSections: List<String>,
+    val rolloutStage: RolloutStage? = null,
+    val untouchedServerIds: List<String> = emptyList(),
 ) {
     override fun toString(): String = "PublicationPreview(baseRevision=$baseRevision, rollbackOf=$rollbackOf, " +
         "targets=${targetServerIds.size}, exclusions=${excludedServerIds.size})"
@@ -47,6 +48,10 @@ data class PublicationSummary(
     val publishedAtEpochMillis: Long,
     val targetServerIds: List<String>,
     val rollbackOf: Long?,
+    val actor: String? = null,
+    val rolloutStage: RolloutStage? = null,
+    val rolloutStartRevision: Long? = null,
+    val changedFields: List<String> = emptyList(),
 )
 
 data class BackendStatus(
@@ -84,23 +89,61 @@ class PublicationService(
     private var archive = loadArchive()
     private val history get() = archive?.revisions.orEmpty()
     private val latest get() = history.lastOrNull()
+    private val activeRollout get() = archive?.rollout?.state
 
     @Synchronized
     fun preview(): PublicationPreview = review(draftPlan())
 
     @Synchronized
-    fun publish(token: String): PublicationSummary {
+    fun publish(token: String, actor: String? = null): PublicationSummary {
         approval(token)
-        return commit(draftPlan(), token)
+        return commit(draftPlan(), token, actor)
     }
 
     @Synchronized
     fun previewRollback(revision: Long): PublicationPreview = review(rollbackPlan(revision))
 
     @Synchronized
-    fun rollback(revision: Long, token: String): PublicationSummary {
+    fun rollback(revision: Long, token: String, actor: String? = null): PublicationSummary {
         approval(token)
-        return commit(rollbackPlan(revision), token)
+        return commit(rollbackPlan(revision), token, actor)
+    }
+
+    @Synchronized
+    fun previewRollout(canaries: Set<String>): PublicationPreview = review(rolloutPlan(canaries))
+
+    @Synchronized
+    fun startRollout(canaries: Set<String>, token: String, actor: String): PublicationSummary {
+        approval(token)
+        return commit(rolloutPlan(canaries), token, actor)
+    }
+
+    @Synchronized
+    fun previewPromotion(): PublicationPreview = review(promotionPlan())
+
+    @Synchronized
+    fun promoteRollout(token: String, actor: String): PublicationSummary {
+        approval(token)
+        return commit(promotionPlan(), token, actor)
+    }
+
+    @Synchronized
+    fun previewRolloutRollback(): PublicationPreview = review(rolloutRollbackPlan())
+
+    @Synchronized
+    fun rollbackRollout(token: String, actor: String): PublicationSummary {
+        approval(token)
+        return commit(rolloutRollbackPlan(), token, actor)
+    }
+
+    @Synchronized
+    fun rolloutStatus(): RolloutStatus? {
+        val last = history.lastOrNull { it.rollout != null } ?: return null
+        val audit = checkNotNull(last.rollout)
+        val rollbackAvailable = last === latest && activeRollout != null && last.revision < Long.MAX_VALUE &&
+            enrolledSet.containsAll(rollbackServerIds(audit))
+        return RolloutStatus(audit.stage, last.revision, checkNotNull(last.actor), audit.canaries.toSet(), audit.remaining.toSet(),
+            awaiting(audit), audit.startRevision, audit.startedBy, rollbackAvailable, status(), audit.changedFields.toList())
     }
 
     @Synchronized
@@ -160,24 +203,27 @@ class PublicationService(
     private fun availability(id: String, applied: Long?): Pair<SyncOfferState, Long?> {
         if (id !in enrolledSet) return SyncOfferState.EXCLUDED to null
         val current = latest ?: return SyncOfferState.UNPUBLISHED to null
-        if (id !in current.configs) return SyncOfferState.EXCLUDED to null
-        return (if (applied == current.revision) SyncOfferState.CURRENT else SyncOfferState.UPDATE) to current.revision
+        val target = current.target(id) ?: return SyncOfferState.EXCLUDED to null
+        return (if (applied == target) SyncOfferState.CURRENT else SyncOfferState.UPDATE) to target
     }
 
     private fun draftPlan(): ReviewedPlan {
-        val configs = draft.resolve().mapValues { (id, config) ->
-            publicationInput("The managed configuration for backend $id cannot be encoded.") {
-                val offer = SyncOffer(SyncOfferState.UPDATE, Long.MAX_VALUE, SIZE_CHECK_PUBLISHER_ID, config)
-                if (json.encodeToString(offer).toByteArray(Charsets.UTF_8).size > SyncWire.MAX_BODY_BYTES) {
-                    throw PublicationException("The managed configuration for backend $id exceeds the transfer size limit.")
-                }
-                json.encodeToJsonElement(ManagedConfig.serializer(), config) as JsonObject
+        requireNoCanary()
+        return ReviewedPlan(latest?.revision, null, resolvedDraft(), PublicationAction.PUBLISH)
+    }
+
+    private fun resolvedDraft(): Map<String, JsonObject> = draft.resolve().mapValues { (id, config) ->
+        publicationInput("The managed configuration for backend $id cannot be encoded.") {
+            val offer = SyncOffer(SyncOfferState.UPDATE, Long.MAX_VALUE, SIZE_CHECK_PUBLISHER_ID, config)
+            if (json.encodeToString(offer).toByteArray(Charsets.UTF_8).size > SyncWire.MAX_BODY_BYTES) {
+                throw PublicationException("The managed configuration for backend $id exceeds the transfer size limit.")
             }
+            json.encodeToJsonElement(ManagedConfig.serializer(), config) as JsonObject
         }
-        return ReviewedPlan(latest?.revision, null, configs)
     }
 
     private fun rollbackPlan(revision: Long): ReviewedPlan {
+        requireNoCanary()
         val current = latest ?: throw PublicationException("There is no publication to roll back.")
         val historical = history.find { it.revision == revision && it.revision < current.revision }
             ?: throw PublicationException("That earlier revision is not available in publication history.")
@@ -186,12 +232,87 @@ class PublicationService(
         val configs = enrolled.filter { it in current.configs }.associateWith { id ->
             historical.configs[id] ?: current.configs.getValue(id)
         }
-        return ReviewedPlan(current.revision, historical.revision, configs)
+        return ReviewedPlan(current.revision, historical.revision, configs, PublicationAction.ROLLBACK)
     }
+
+    private fun requireNoCanary() {
+        if (latest?.rollout?.stage == RolloutStage.CANARY) {
+            throw PublicationException("A canary rollout is pending; promote it or roll it back before another publication.", "rollout_pending")
+        }
+    }
+
+    private fun rolloutPlan(canaries: Set<String>): ReviewedPlan {
+        requireNoCanary()
+        val current = latest?.takeIf { it.configs.isNotEmpty() }
+            ?: throw PublicationException("A rollout needs an existing managed publication as its baseline.", "rollout_no_baseline")
+        if (current.revision >= Long.MAX_VALUE - 2) {
+            throw PublicationException("Not enough publication revisions remain to complete and roll back a rollout.")
+        }
+        val candidate = resolvedDraft()
+        if (candidate.keys != current.configs.keys || !enrolledSet.containsAll(current.configs.keys)) {
+            throw PublicationException("Rollout targets must match the current managed enrollment. Apply scope changes with a normal publication first.",
+                "rollout_scope_changed")
+        }
+        val changed = changedIds(current.configs, candidate)
+        if (canaries.isEmpty() || canaries.size >= changed.size || !changed.containsAll(canaries)) {
+            throw PublicationException("Canaries must be a nonempty proper subset of the changed managed backends.", "rollout_invalid_canaries")
+        }
+        return ReviewedPlan(current.revision, null, candidate, PublicationAction.START, canaries.sorted())
+    }
+
+    private fun promotionPlan(): ReviewedPlan {
+        val current = latest?.takeIf { it.rollout?.stage == RolloutStage.CANARY }
+            ?: throw PublicationException("There is no pending canary rollout to promote.", "rollout_no_pending")
+        val rollout = checkNotNull(activeRollout)
+        if (rollout.enrolledServerIds != enrolled) {
+            throw PublicationException("Backend enrollment changed since the canary started; restore enrollment before promotion.", "rollout_enrollment_changed")
+        }
+        val audit = checkNotNull(current.rollout)
+        return ReviewedPlan(current.revision, null, current.configs + rollout.remainingConfigs,
+            PublicationAction.PROMOTE, audit.remaining, audit.startRevision)
+    }
+
+    private fun rolloutRollbackPlan(): ReviewedPlan {
+        val rollout = activeRollout ?: throw PublicationException(
+            "There is no active rollout to roll back. A newer publication makes scoped rollback unavailable to protect unrelated changes.",
+            "rollout_no_rollback",
+        )
+        val current = checkNotNull(latest)
+        val audit = checkNotNull(current.rollout)
+        val affected = rollbackServerIds(audit)
+        if (!enrolledSet.containsAll(affected)) {
+            throw PublicationException("Some rollout targets are no longer enrolled. Restore their enrollment before rolling back safely.",
+                "rollout_enrollment_changed")
+        }
+        val action = if (audit.stage == RolloutStage.CANARY) PublicationAction.ABORT else PublicationAction.ROLLOUT_ROLLBACK
+        val configs = current.configs + affected.associateWith { rollout.baseline.getValue(it).config }
+        return ReviewedPlan(current.revision, audit.startRevision - 1, configs, action, affected, audit.startRevision)
+    }
+
+    private fun rollbackServerIds(audit: RolloutAudit): List<String> = when (audit.stage) {
+        RolloutStage.CANARY -> audit.canaries
+        RolloutStage.PROMOTED -> (audit.canaries + audit.remaining).sorted()
+        else -> emptyList()
+    }
+
+    private fun awaiting(audit: RolloutAudit): Set<String> = if (audit.stage == RolloutStage.CANARY) {
+        audit.canaries.filterTo(linkedSetOf()) { id ->
+            val observation = observations[id]
+            id !in enrolledSet || observation == null || observation.reportedRevision != audit.startRevision ||
+                observation.outcome != SyncOutcome.APPLIED
+        }
+    } else emptySet()
+
+    private fun changedIds(previous: Map<String, JsonObject>, candidate: Map<String, JsonObject>): List<String> =
+        candidate.keys.filter { previous[it].toString() != candidate.getValue(it).toString() }.sorted()
 
     private fun review(plan: ReviewedPlan): PublicationPreview {
         val previous = latest?.configs.orEmpty()
-        val changes = enrolled.mapNotNull { id ->
+        val reviewed = when (plan.action) {
+            PublicationAction.START -> changedIds(previous, plan.configs)
+            else -> plan.affected ?: enrolled
+        }
+        val changes = reviewed.mapNotNull { id ->
             val before = previous[id]
             val after = plan.configs[id]
             when {
@@ -206,28 +327,65 @@ class PublicationService(
                 }
             }
         }
-        return PublicationPreview(issueToken(plan), plan.baseRevision, plan.configs.keys.toList(), changes, plan.rollbackOf,
-            enrolled.filterNot(plan.configs::containsKey), managedSections.toList())
+        val targets = plan.affected ?: plan.configs.keys.toList()
+        return PublicationPreview(issueToken(plan), plan.baseRevision, targets.toList(), changes, plan.rollbackOf,
+            enrolled.filterNot(plan.configs::containsKey), managedSections.toList(), plan.action.stage,
+            if (plan.affected == null) emptyList() else enrolled.filter { it in plan.configs && it !in targets })
     }
 
-    private fun commit(plan: ReviewedPlan, presentedToken: String): PublicationSummary {
+    private fun commit(plan: ReviewedPlan, presentedToken: String, actor: String?): PublicationSummary {
         if (approval(presentedToken).fingerprint != fingerprint(plan)) staleToken()
+        if (actor != null && !validPublicationActor(actor)) throw PublicationException("Invalid publication actor.", "invalid_actor")
         val ordinal = plan.baseRevision ?: 0L
         if (ordinal == Long.MAX_VALUE) throw PublicationException("Publication revision limit reached.")
-        val next = StoredRevision(ordinal + 1, clock.millis(), plan.rollbackOf, plan.configs)
-        val persisted = (history + next).takeLast(historyLimit)
-        // Keep the newest whole revisions that fit the count and disk-size bounds. A single
-        // maximum-sized deployment (MAX_BACKENDS * MAX_BODY_BYTES) fits the archive by design.
-        var remaining = MAX_ARCHIVE_BYTES - 1024
-        val retained = persisted.asReversed().takeWhile { entry ->
-            remaining -= json.encodeToString(entry).toByteArray(Charsets.UTF_8).size + 1
-            remaining >= 0
-        }.asReversed()
-        if (retained.isEmpty()) throw PublicationException("The publication exceeds the archive size limit.")
-        val nextArchive = PublicationArchive(ARCHIVE_FORMAT, archive?.publisherId ?: UUID.randomUUID().toString(), retained)
-        val encoded = json.encodeToString(nextArchive)
+        val revision = ordinal + 1
+        val previous = latest
+        val publisherId = archive?.publisherId ?: UUID.randomUUID().toString()
+        // Reports and all transitions share this lock: a rejection that arrived since preview
+        // must block commit, and a cached revision presented via GET is not an acknowledgment.
+        if (plan.action == PublicationAction.PROMOTE && awaiting(checkNotNull(previous?.rollout)).isNotEmpty()) {
+            throw PublicationException("Every canary must report APPLIED for its current rollout target before promotion.", "rollout_not_ready")
+        }
+        val stage = plan.action.stage
+        val affected = plan.affected.orEmpty().toSet()
+        val configs = if (plan.action == PublicationAction.START) {
+            checkNotNull(previous).configs + plan.configs.filterKeys { it in affected }
+        } else plan.configs
+        val targets = if (stage == null) null else configs.keys.associateWith { id ->
+            if (id in affected) revision else checkNotNull(previous?.target(id))
+        }
+        val audit = if (stage == null) null else {
+            val changedFields = rolloutChangedFields(checkNotNull(previous).configs, configs, affected)
+            if (plan.action == PublicationAction.START) {
+                RolloutAudit(stage, revision, checkNotNull(actor), affected.sorted(),
+                    changedIds(previous.configs, plan.configs).filterNot(affected::contains), changedFields)
+            } else checkNotNull(previous.rollout).copy(stage = stage, changedFields = changedFields)
+        }
+        val next = StoredRevision(revision, clock.millis(), plan.rollbackOf, configs, targets, actor, audit)
+        val rollout = when (plan.action) {
+            PublicationAction.START -> {
+                val source = checkNotNull(previous)
+                val pending = checkNotNull(audit)
+                val baseline = pending.canaries.associateWith { id ->
+                    ManagedTarget(checkNotNull(source.target(id)), source.configs.getValue(id))
+                }
+                RolloutState(enrolled, baseline, plan.configs.filterKeys { it in pending.remaining })
+            }
+            PublicationAction.PROMOTE -> {
+                val source = checkNotNull(previous)
+                val pending = checkNotNull(activeRollout)
+                val baseline = pending.baseline + affected.associateWith { id ->
+                    ManagedTarget(checkNotNull(source.target(id)), source.configs.getValue(id))
+                }
+                pending.copy(baseline = baseline, remainingConfigs = emptyMap())
+            }
+            else -> null
+        }?.let { StoredRollout(it, rolloutFingerprint(publisherId, next, it)) }
+        val nextArchive = PublicationArchive(ARCHIVE_FORMAT, publisherId, (history + next).takeLast(historyLimit), rollout).bounded()
+        val encoded = json.encodeToString(nextArchive).toByteArray(Charsets.UTF_8)
+        check(encoded.size <= MAX_ARCHIVE_BYTES)
         publicationInput("Could not persist publication; the previous revision remains active.") {
-            AtomicFiles.writeDurably(stateFile, encoded.toByteArray(Charsets.UTF_8))
+            AtomicFiles.writeDurably(stateFile, encoded)
         }
         archive = nextArchive
         // Every issued token was bound to the previous base revision.
@@ -237,21 +395,7 @@ class PublicationService(
 
     private fun loadArchive(): PublicationArchive? = publicationInput("Invalid or unreadable publication archive; refusing to serve it.") {
         val text = readBoundedUtf8(stateFile, MAX_ARCHIVE_BYTES) ?: return@publicationInput null
-        val archive = json.decodeFromString<PublicationArchive>(text)
-        // Never silently invent an authority for a legacy or damaged archive.
-        require(archive.format == ARCHIVE_FORMAT && SyncWire.validPublisherId(archive.publisherId) && archive.revisions.size in 1..100)
-        require(archive.revisions.zipWithNext().all { (a, b) -> b.revision - 1 == a.revision })
-        for ((revision, _, rollbackOf, configs) in archive.revisions) {
-            require(revision > 0 && (rollbackOf == null || rollbackOf in 1 until revision))
-            require(configs.size <= MAX_BACKENDS && configs.keys.all(SyncWire::validServerId))
-            for (config in configs.values) {
-                val managed = ManagedConfigCodec.validate(json.decodeFromJsonElement(ManagedConfig.serializer(), config))
-                // A truncated hand-edited object must not revive model defaults during loading.
-                require(json.encodeToJsonElement(ManagedConfig.serializer(), managed).toString() == config.toString())
-                require(json.encodeToString(SyncOffer(SyncOfferState.UPDATE, Long.MAX_VALUE, archive.publisherId, managed))
-                    .toByteArray(Charsets.UTF_8).size <= SyncWire.MAX_BODY_BYTES)
-            }
-        }
+        val archive = json.decodeFromString<PublicationArchive>(text).validated()
         archive.copy(revisions = archive.revisions.takeLast(historyLimit))
     }
 
@@ -276,7 +420,7 @@ class PublicationService(
         return approvals[token]?.takeIf { it.activeAt(clock.millis()) } ?: staleToken()
     }
 
-    private fun staleToken(): Nothing = throw PublicationException("Stale or invalid preview token; preview again before applying.")
+    private fun staleToken(): Nothing = throw PublicationException("Stale or invalid preview token; preview again before applying.", "stale_preview")
 
     private data class PreviewApproval(val fingerprint: String, val issuedAtEpochMillis: Long) {
         fun activeAt(now: Long) = now - issuedAtEpochMillis in 0 until PREVIEW_TTL_MILLIS
@@ -291,9 +435,7 @@ class PublicationService(
     )
 
     companion object {
-        private const val ARCHIVE_FORMAT = 2
         private const val SIZE_CHECK_PUBLISHER_ID = "00000000-0000-4000-8000-000000000000"
-        private const val MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
         private const val MAX_APPROVALS = 64
         private const val PREVIEW_TTL_MILLIS = 10 * 60 * 1000L
         private val json = SyncWire.json
@@ -310,17 +452,7 @@ private data class ReviewedPlan(
     val baseRevision: Long?,
     val rollbackOf: Long?,
     val configs: Map<String, JsonObject>,
+    val action: PublicationAction,
+    val affected: List<String>? = null,
+    val startRevision: Long? = null,
 )
-
-@Serializable
-private data class PublicationArchive(val format: Int, val publisherId: String, val revisions: List<StoredRevision>)
-
-@Serializable
-private data class StoredRevision(
-    val revision: Long,
-    val publishedAtEpochMillis: Long,
-    val rollbackOf: Long?,
-    val configs: Map<String, JsonObject>,
-) {
-    fun summary() = PublicationSummary(revision, publishedAtEpochMillis, configs.keys.sorted(), rollbackOf)
-}

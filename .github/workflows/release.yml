@@ -313,6 +313,11 @@ jobs:
           MINECRAFT_VERSION: ${{ matrix.minecraft }}
         run: python3 .github/scripts/velocity-sync-smoke.py "$BACKEND" --minecraft "$MINECRAFT_VERSION"
 
+      - name: Verify staged rollout between two real Paper backends
+        if: matrix.backend == 'paper' && matrix.minecraft == '26.1.2'
+        timeout-minutes: 12
+        run: python3 .github/scripts/velocity-sync-smoke.py paper --minecraft 26.1.2 --rollout
+
       - name: Upload plugin server test logs and reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -320,6 +320,24 @@ class VelocitySyncSmokeTest(unittest.TestCase):
         cfg["ping-passthrough"] = {"version": True, "description": True}
         self.assertEqual(after, cfg)
 
+    def test_rollout_fixture_registers_distinct_backends_and_credentials(self):
+        pinned = self.root / "velocity.jar"
+        artifact = self.root / "eclean.jar"
+        artifact.touch()
+        with ZipFile(pinned, "w") as jar:
+            jar.writestr("default-velocity.toml", 'config-version = "2.9"')
+        proxy = self.root / "proxy"
+        sync = smoke.setup_proxy(proxy, pinned, artifact, 30001, 30002, 30003, secondary_port=30004)
+        cfg = tomllib.loads((proxy / "velocity.toml").read_text(encoding="utf-8"))
+        self.assertEqual(cfg["servers"], {"lobby": "127.0.0.1:30002", "survival": "127.0.0.1:30004", "try": ["lobby"]})
+        self.assertIn(f"lobby: {smoke.TOKEN_ENV}, survival: {smoke.ROLLOUT_TOKEN_ENV}",
+                      (sync / "settings.yml").read_text(encoding="utf-8"))
+        self.assertIn("servers: [lobby, survival]", (sync / "draft/scope.yml").read_text(encoding="utf-8"))
+        backend = smoke.setup_backend(self.root / "survival", "paper", 30004, 30003,
+                                     server_id="survival", token_env=smoke.ROLLOUT_TOKEN_ENV)
+        self.assertIn(f"server-id: survival\ntoken-env: {smoke.ROLLOUT_TOKEN_ENV}",
+                      (backend / "sync.yml").read_text(encoding="utf-8"))
+
     def test_exact_backend_protocol_is_required_even_with_a_valid_pong(self):
         response = {"version": {"name": "Velocity", "protocol": 779}}
         with patch.object(smoke.minecraft_status, "probe_status", return_value=response) as probe:
@@ -384,6 +402,19 @@ class VelocitySyncSmokeTest(unittest.TestCase):
             self.assertEqual(match.group(1), review)
         text = log.read_text(encoding="utf-8")
         self.assertIn("/eclnetwork config publish [redacted]", text)
+        self.assertNotIn(review, text)
+
+    def test_rollout_confirmation_tokens_are_redacted_in_console_logs(self):
+        review = "a" * 64
+        log = self.root / "console.log"
+        commands = ["start test-1,test-2", "promote", "rollback"]
+        messages = [f"/eclnetwork config rollout {command} {review}" for command in commands]
+        child = f"import sys; print({chr(10).join(messages)!r}, flush=True); sys.stdin.readline()"
+        with smoke.running([sys.executable, "-u", "-c", child], self.root, log, "bearer-secret", "stop") as server:
+            server.wait(r"/eclnetwork config rollout rollback ([a-f0-9]{64})", timeout=5)
+        text = log.read_text(encoding="utf-8")
+        for command in commands:
+            self.assertIn(f"/eclnetwork config rollout {command} [redacted]", text)
         self.assertNotIn(review, text)
 
     def test_console_fails_without_writing_leaked_bearer(self):
