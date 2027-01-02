@@ -1,9 +1,17 @@
 ---
-layout: home
-hero:
+layout: docs-home
+pageClass: docs-home-page
+sidebar: false
+intro:
   name: EClean Modern
   tagline: Minecraft 서버의 예약 정리, 보호 규칙, 공유 쓰레기통을 설정하세요.
-features:
+  index: 문서
+  preview: 정리 미리보기
+  previewDetails: 엔티티를 삭제하지 않고 현재 규칙의 정리 대상을 확인합니다.
+  copy: 명령어 복사
+  copied: 명령어를 복사했습니다.
+  copyError: 클립보드에 접근할 수 없습니다. 명령어를 직접 복사하세요.
+resources:
   - title: 설정 안내
     details: 필드, 기본값, 전체 설정 예시와 자주 쓰는 시나리오.
     link: /ko/Configuration
@@ -25,6 +33,8 @@ features:
 ---
 
 ## 5분 만에 시작하기
+
+<QuickPreview />
 
 1. 플러그인 또는 모드를 설치하고(모든 플랫폼에서 Java 25 필요) 서버를 한 번 시작해 EClean이 설정 파일을 생성하게 합니다.
    - Paper / Folia / Purpur: `plugins/EClean-Modern/config/normal/config.yml`

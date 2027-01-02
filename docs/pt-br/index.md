@@ -1,9 +1,17 @@
 ---
-layout: home
-hero:
+layout: docs-home
+pageClass: docs-home-page
+sidebar: false
+intro:
   name: EClean Modern
   tagline: Configure a limpeza agendada, as regras de proteção e uma lixeira compartilhada no seu servidor de Minecraft.
-features:
+  index: Documentação
+  preview: Prévia da limpeza
+  previewDetails: Confira o que as regras atuais limpariam sem remover nenhuma entidade.
+  copy: Copiar comando
+  copied: Comando copiado.
+  copyError: Não foi possível acessar a área de transferência. Copie o comando manualmente.
+resources:
   - title: Configuração
     details: Campos, valores padrão, exemplo completo de configuração e cenários comuns.
     link: /pt-br/Configuration
@@ -25,6 +33,8 @@ features:
 ---
 
 ## Primeiros passos em 5 minutos
+
+<QuickPreview />
 
 1. Instale o plugin ou mod (todas as plataformas exigem Java 25) e inicie o servidor uma vez para que o EClean gere os arquivos de configuração.
    - Paper / Folia / Purpur: `plugins/EClean-Modern/config/normal/config.yml`

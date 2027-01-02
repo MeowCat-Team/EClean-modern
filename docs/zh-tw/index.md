@@ -1,9 +1,17 @@
 ---
-layout: home
-hero:
+layout: docs-home
+pageClass: docs-home-page
+sidebar: false
+intro:
   name: EClean Modern
   tagline: 為 Minecraft 伺服器設定定時清理、保護規則與共享垃圾桶。
-features:
+  index: 文件索引
+  preview: 清理預覽
+  previewDetails: 查看目前的規則會清理哪些內容，不刪除實體。
+  copy: 複製指令
+  copied: 已複製指令。
+  copyError: 無法存取剪貼簿，請手動複製指令。
+resources:
   - title: 設定說明
     details: 欄位、預設值、完整設定範例與常見情境。
     link: /zh-tw/Configuration
@@ -25,6 +33,8 @@ features:
 ---
 
 ## 5 分鐘上手
+
+<QuickPreview />
 
 1. 安裝外掛或模組（所有平台都需要 Java 25），啟動一次伺服器，讓 EClean 產生設定檔。
    - Paper / Folia / Purpur：`plugins/EClean-Modern/config/normal/config.yml`

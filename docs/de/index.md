@@ -1,9 +1,17 @@
 ---
-layout: home
-hero:
+layout: docs-home
+pageClass: docs-home-page
+sidebar: false
+intro:
   name: EClean Modern
   tagline: Richten Sie automatische Bereinigungen, Schutzregeln und einen gemeinsamen Papierkorb für Ihren Minecraft-Server ein.
-features:
+  index: Dokumentation
+  preview: Bereinigungsvorschau
+  previewDetails: Zeigt, was die aktuellen Regeln bereinigen würden, ohne Entitäten zu entfernen.
+  copy: Befehl kopieren
+  copied: Befehl kopiert.
+  copyError: Kein Zugriff auf die Zwischenablage. Kopieren Sie den Befehl manuell.
+resources:
   - title: Konfiguration
     details: Felder, Standardwerte, vollständige Konfigurationsbeispiele und häufige Szenarien.
     link: /de/Configuration
@@ -25,6 +33,8 @@ features:
 ---
 
 ## In 5 Minuten loslegen
+
+<QuickPreview />
 
 1. Plugin oder Mod installieren (alle Plattformen erfordern Java 25), den Server einmal starten, damit EClean die Konfigurationsdateien erzeugt.
    - Paper / Folia / Purpur: `plugins/EClean-Modern/config/normal/config.yml`

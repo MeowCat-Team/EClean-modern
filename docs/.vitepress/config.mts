@@ -66,9 +66,6 @@ function localeThemeConfig(code: LocaleCode) {
       { text: t.nav.home, link: home },
       { text: t.nav.configuration, link: page('Configuration') },
       { text: t.nav.commands, link: page('Commands') },
-      { text: t.nav.permissions, link: page('Permissions') },
-      { text: t.nav.placeholders, link: page('Placeholders') },
-      { text: t.nav.velocity, link: page('Velocity') },
     ],
     sidebar: [
       {
@@ -145,8 +142,8 @@ export default defineConfig({
   description: ui['zh-cn'].description,
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/EClean-modern/favicon.svg' }],
-    ['meta', { name: 'theme-color', content: '#F6F6F6', media: '(prefers-color-scheme: light)' }],
-    ['meta', { name: 'theme-color', content: '#0F0F10', media: '(prefers-color-scheme: dark)' }],
+    ['meta', { name: 'theme-color', content: '#FAFAFA', media: '(prefers-color-scheme: light)' }],
+    ['meta', { name: 'theme-color', content: '#171717', media: '(prefers-color-scheme: dark)' }],
   ],
   lastUpdated: true,
   srcExclude: [

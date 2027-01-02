@@ -1,17 +1,17 @@
 ---
-layout: home
-hero:
+layout: docs-home
+pageClass: docs-home-page
+sidebar: false
+intro:
   name: EClean Modern
-  text: 服务器清理，先看清再动手
-  tagline: 定时清理、保护规则、清理预览、共享垃圾桶与统计。
-  actions:
-    - theme: brand
-      text: 配置说明
-      link: /Configuration-zh
-    - theme: alt
-      text: 命令与菜单
-      link: /Commands-zh
-features:
+  tagline: 为 Minecraft 服务器设置定时清理、保护规则和共享垃圾桶。
+  index: 文档索引
+  preview: 清理预览
+  previewDetails: 查看当前规则会清理什么，不删除实体。
+  copy: 复制命令
+  copied: 命令已复制。
+  copyError: 无法访问剪贴板，请手动复制命令。
+resources:
   - title: 配置说明
     details: 字段、默认值、完整配置示例和常见场景。
     link: /Configuration-zh
@@ -33,6 +33,8 @@ features:
 ---
 
 ## 5 分钟上手
+
+<QuickPreview />
 
 1. 安装插件或模组（所有平台都需要 Java 25），启动一次服务器，让 EClean 生成配置文件。
    - Paper / Folia / Purpur：`plugins/EClean-Modern/config/normal/config.yml`

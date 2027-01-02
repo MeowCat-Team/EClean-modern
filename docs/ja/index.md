@@ -1,9 +1,17 @@
 ---
-layout: home
-hero:
+layout: docs-home
+pageClass: docs-home-page
+sidebar: false
+intro:
   name: EClean Modern
   tagline: Minecraft サーバーの定期クリーンアップ、保護ルール、共有ゴミ箱を設定します。
-features:
+  index: ドキュメント
+  preview: クリーンアップのプレビュー
+  previewDetails: エンティティを削除せず、現在のルールで何が対象になるか確認します。
+  copy: コマンドをコピー
+  copied: コマンドをコピーしました。
+  copyError: クリップボードを使用できません。コマンドを手動でコピーしてください。
+resources:
   - title: 設定ガイド
     details: フィールド、デフォルト値、完全な設定例、よくあるシナリオ。
     link: /ja/Configuration
@@ -25,6 +33,8 @@ features:
 ---
 
 ## 5 分で始める
+
+<QuickPreview />
 
 1. プラグインまたは Mod をインストールし（すべてのプラットフォームで Java 25 が必要）、サーバーを一度起動して EClean に設定ファイルを生成させます。
    - Paper / Folia / Purpur：`plugins/EClean-Modern/config/normal/config.yml`

@@ -1,9 +1,17 @@
 ---
-layout: home
-hero:
+layout: docs-home
+pageClass: docs-home-page
+sidebar: false
+intro:
   name: EClean Modern
   tagline: Настройте очистку по расписанию, правила защиты и общую корзину для сервера Minecraft.
-features:
+  index: Документация
+  preview: Предпросмотр очистки
+  previewDetails: Узнайте, что очистят текущие правила, без удаления сущностей.
+  copy: Скопировать команду
+  copied: Команда скопирована.
+  copyError: Буфер обмена недоступен. Скопируйте команду вручную.
+resources:
   - title: Настройка
     details: Поля, значения по умолчанию, полный пример конфигурации и типовые сценарии.
     link: /ru/Configuration
@@ -25,6 +33,8 @@ features:
 ---
 
 ## Начало работы за 5 минут
+
+<QuickPreview />
 
 1. Установите плагин или мод (на всех платформах требуется Java 25), один раз запустите сервер, чтобы EClean создал файлы конфигурации.
    - Paper / Folia / Purpur: `plugins/EClean-Modern/config/normal/config.yml`

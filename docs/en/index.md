@@ -1,9 +1,17 @@
 ---
-layout: home
-hero:
+layout: docs-home
+pageClass: docs-home-page
+sidebar: false
+intro:
   name: EClean Modern
   tagline: Set up scheduled cleanup, protection rules, and a shared trash can for your Minecraft server.
-features:
+  index: Documentation
+  preview: Cleanup preview
+  previewDetails: See what the current rules would clean without removing any entities.
+  copy: Copy command
+  copied: Command copied.
+  copyError: Clipboard unavailable. Copy the command manually.
+resources:
   - title: Configuration
     details: Fields, defaults, a complete configuration example, and common scenarios.
     link: /en/Configuration
@@ -25,6 +33,8 @@ features:
 ---
 
 ## Get started in 5 minutes
+
+<QuickPreview />
 
 1. Install the plugin or mod (all platforms require Java 25) and start the server once so EClean generates the configuration files.
    - Paper / Folia / Purpur: `plugins/EClean-Modern/config/normal/config.yml`

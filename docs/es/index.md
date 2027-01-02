@@ -1,9 +1,17 @@
 ---
-layout: home
-hero:
+layout: docs-home
+pageClass: docs-home-page
+sidebar: false
+intro:
   name: EClean Modern
   tagline: Configura la limpieza programada, las reglas de protección y una papelera compartida para tu servidor de Minecraft.
-features:
+  index: Documentación
+  preview: Vista previa de la limpieza
+  previewDetails: Comprueba qué limpiarían las reglas actuales sin eliminar entidades.
+  copy: Copiar comando
+  copied: Comando copiado.
+  copyError: No se puede acceder al portapapeles. Copia el comando manualmente.
+resources:
   - title: Configuración
     details: Campos, valores predeterminados, ejemplo completo de configuración y escenarios comunes.
     link: /es/Configuration
@@ -25,6 +33,8 @@ features:
 ---
 
 ## Primeros pasos en 5 minutos
+
+<QuickPreview />
 
 1. Instala el plugin o el mod (todas las plataformas requieren Java 25) e inicia el servidor una vez para que EClean genere el archivo de configuración.
    - Paper / Folia / Purpur: `plugins/EClean-Modern/config/normal/config.yml`
