@@ -1,0 +1,41 @@
+{
+  "label": "Français",
+  "lang": "fr-FR",
+  "description": "Documentation française d'EClean Modern : nettoyage planifié, règles de protection, aperçu du nettoyage, corbeille partagée, statistiques et configuration centralisée Velocity.",
+  "nav": {
+    "home": "Accueil",
+    "configuration": "Configuration",
+    "commands": "Commandes et menus",
+    "permissions": "Permissions",
+    "placeholders": "Placeholders",
+    "velocity": "Velocity"
+  },
+  "sidebar": {
+    "start": "Démarrage",
+    "usage": "Utilisation",
+    "velocity": "Proxy Velocity",
+    "home": "Accueil",
+    "configuration": "Configuration",
+    "commands": "Commandes et menus",
+    "permissions": "Permissions",
+    "placeholders": "Placeholders",
+    "velocityConfig": "Configuration centralisée Velocity"
+  },
+  "outline": "Sur cette page",
+  "prev": "Page précédente",
+  "next": "Page suivante",
+  "darkMode": "Apparence",
+  "menu": "Menu",
+  "backToTop": "Retour en haut",
+  "footerMessage": "Documentation française d'EClean Modern",
+  "footerCopyright": "Développé à partir d'EClean",
+  "search": {
+    "buttonText": "Rechercher dans la documentation",
+    "buttonAriaLabel": "Rechercher dans la documentation",
+    "noResultsText": "Aucun résultat trouvé",
+    "resetButtonTitle": "Effacer la recherche",
+    "selectText": "Sélectionner",
+    "navigateText": "Naviguer",
+    "closeText": "Fermer"
+  }
+}

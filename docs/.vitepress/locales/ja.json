@@ -1,0 +1,41 @@
+{
+  "label": "日本語",
+  "lang": "ja-JP",
+  "description": "EClean Modern の日本語ドキュメント：定期クリーンアップ、保護ルール、クリーンアップのプレビュー、共有ゴミ箱、統計、Velocity 集中設定。",
+  "nav": {
+    "home": "ホーム",
+    "configuration": "設定ガイド",
+    "commands": "コマンドとメニュー",
+    "permissions": "権限",
+    "placeholders": "プレースホルダー",
+    "velocity": "Velocity"
+  },
+  "sidebar": {
+    "start": "はじめに",
+    "usage": "使い方",
+    "velocity": "Velocity プロキシ",
+    "home": "ホーム",
+    "configuration": "設定ガイド",
+    "commands": "コマンドとメニュー",
+    "permissions": "権限",
+    "placeholders": "プレースホルダー",
+    "velocityConfig": "Velocity 集中設定"
+  },
+  "outline": "このページの目次",
+  "prev": "前のページ",
+  "next": "次のページ",
+  "darkMode": "外観",
+  "menu": "メニュー",
+  "backToTop": "ページの先頭へ戻る",
+  "footerMessage": "EClean Modern 日本語ドキュメント",
+  "footerCopyright": "EClean をベースに開発",
+  "search": {
+    "buttonText": "ドキュメントを検索",
+    "buttonAriaLabel": "ドキュメントを検索",
+    "noResultsText": "該当する内容が見つかりませんでした",
+    "resetButtonTitle": "検索条件をクリア",
+    "selectText": "選択",
+    "navigateText": "移動",
+    "closeText": "閉じる"
+  }
+}

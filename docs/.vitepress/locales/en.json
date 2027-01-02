@@ -1,0 +1,41 @@
+{
+  "label": "English",
+  "lang": "en-US",
+  "description": "EClean Modern documentation in English: scheduled cleanup, protection rules, cleanup previews, a shared trash can, statistics, and centralized Velocity configuration.",
+  "nav": {
+    "home": "Home",
+    "configuration": "Configuration",
+    "commands": "Commands and Menus",
+    "permissions": "Permissions",
+    "placeholders": "Placeholders",
+    "velocity": "Velocity"
+  },
+  "sidebar": {
+    "start": "Getting Started",
+    "usage": "Usage",
+    "velocity": "Velocity Proxy",
+    "home": "Home",
+    "configuration": "Configuration",
+    "commands": "Commands and Menus",
+    "permissions": "Permissions",
+    "placeholders": "Placeholders",
+    "velocityConfig": "Centralized Velocity Configuration"
+  },
+  "outline": "On this page",
+  "prev": "Previous",
+  "next": "Next",
+  "darkMode": "Appearance",
+  "menu": "Menu",
+  "backToTop": "Back to top",
+  "footerMessage": "EClean Modern Documentation in English",
+  "footerCopyright": "Developed based on EClean",
+  "search": {
+    "buttonText": "Search documentation",
+    "buttonAriaLabel": "Search documentation",
+    "noResultsText": "No results found",
+    "resetButtonTitle": "Clear query",
+    "selectText": "Select",
+    "navigateText": "Navigate",
+    "closeText": "Close"
+  }
+}

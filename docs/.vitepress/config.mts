@@ -1,10 +1,148 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
+
+type LocaleCode = 'zh-cn' | 'en' | 'zh-tw' | 'ja' | 'ko' | 'de' | 'fr' | 'es' | 'pt-br' | 'ru'
+
+type LocaleUi = {
+  label: string
+  lang: string
+  description: string
+  nav: {
+    home: string
+    configuration: string
+    commands: string
+    permissions: string
+    placeholders: string
+    velocity: string
+  }
+  sidebar: {
+    start: string
+    usage: string
+    velocity: string
+    home: string
+    configuration: string
+    commands: string
+    permissions: string
+    placeholders: string
+    velocityConfig: string
+  }
+  outline: string
+  prev: string
+  next: string
+  darkMode: string
+  menu: string
+  backToTop: string
+  footerMessage: string
+  footerCopyright: string
+  search: {
+    buttonText: string
+    buttonAriaLabel: string
+    noResultsText: string
+    resetButtonTitle: string
+    selectText: string
+    navigateText: string
+    closeText: string
+  }
+}
+
+const configDir = path.dirname(fileURLToPath(import.meta.url))
+const localeCodes: LocaleCode[] = ['zh-cn', 'en', 'zh-tw', 'ja', 'ko', 'de', 'fr', 'es', 'pt-br', 'ru']
+const ui = Object.fromEntries(
+  localeCodes.map((code) => [
+    code,
+    JSON.parse(fs.readFileSync(path.join(configDir, 'locales', `${code}.json`), 'utf8')) as LocaleUi,
+  ]),
+) as Record<LocaleCode, LocaleUi>
+
+function localeThemeConfig(code: LocaleCode) {
+  const t = ui[code]
+  const home = code === 'zh-cn' ? '/' : `/${code}/`
+  const page = (name: string) => (code === 'zh-cn' ? `/${name}-zh` : `/${code}/${name}`)
+
+  return {
+    nav: [
+      { text: t.nav.home, link: home },
+      { text: t.nav.configuration, link: page('Configuration') },
+      { text: t.nav.commands, link: page('Commands') },
+      { text: t.nav.permissions, link: page('Permissions') },
+      { text: t.nav.placeholders, link: page('Placeholders') },
+      { text: t.nav.velocity, link: page('Velocity') },
+    ],
+    sidebar: [
+      {
+        text: t.sidebar.start,
+        items: [
+          { text: t.sidebar.home, link: home },
+          { text: t.sidebar.configuration, link: page('Configuration') },
+        ],
+      },
+      {
+        text: t.sidebar.usage,
+        items: [
+          { text: t.sidebar.commands, link: page('Commands') },
+          { text: t.sidebar.permissions, link: page('Permissions') },
+          { text: t.sidebar.placeholders, link: page('Placeholders') },
+        ],
+      },
+      {
+        text: t.sidebar.velocity,
+        items: [{ text: t.sidebar.velocityConfig, link: page('Velocity') }],
+      },
+    ],
+    outline: { level: [2, 3] as [number, number], label: t.outline },
+    docFooter: { prev: t.prev, next: t.next },
+    darkModeSwitchLabel: t.darkMode,
+    sidebarMenuLabel: t.menu,
+    returnToTopLabel: t.backToTop,
+    footer: { message: t.footerMessage, copyright: t.footerCopyright },
+    search: {
+      provider: 'local' as const,
+      options: {
+        translations: {
+          button: {
+            buttonText: t.search.buttonText,
+            buttonAriaLabel: t.search.buttonAriaLabel,
+          },
+          modal: {
+            noResultsText: t.search.noResultsText,
+            resetButtonTitle: t.search.resetButtonTitle,
+            footer: {
+              selectText: t.search.selectText,
+              navigateText: t.search.navigateText,
+              closeText: t.search.closeText,
+            },
+          },
+        },
+      },
+    },
+    i18nRouting: false,
+  }
+}
+
+const locales = Object.fromEntries(
+  localeCodes.map((code) => {
+    const t = ui[code]
+    const key = code === 'zh-cn' ? 'root' : code
+    return [
+      key,
+      {
+        label: t.label,
+        lang: t.lang,
+        ...(code === 'zh-cn' ? {} : { link: `/${code}/` }),
+        description: t.description,
+        themeConfig: localeThemeConfig(code),
+      },
+    ]
+  }),
+)
 
 export default defineConfig({
   base: '/EClean-modern/',
   lang: 'zh-CN',
   title: 'EClean Modern',
-  description: 'EClean Modern 中文文档：定时清理、保护规则、清理预览、共享垃圾桶、统计与 Velocity 集中配置。',
+  description: ui['zh-cn'].description,
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/EClean-modern/favicon.svg' }],
     ['meta', { name: 'theme-color', content: '#F6F6F6', media: '(prefers-color-scheme: light)' }],
@@ -22,6 +160,7 @@ export default defineConfig({
     'Placeholders.md',
     'Velocity.md',
   ],
+  locales,
   themeConfig: {
     logo: {
       light: '/logo-light.svg',
@@ -29,72 +168,9 @@ export default defineConfig({
       alt: 'EClean Modern',
     },
     siteTitle: 'EClean Modern',
-    nav: [
-      { text: '首页', link: '/' },
-      { text: '配置说明', link: '/Configuration-zh' },
-      { text: '命令与菜单', link: '/Commands-zh' },
-      { text: '权限', link: '/Permissions-zh' },
-      { text: '占位符', link: '/Placeholders-zh' },
-      { text: 'Velocity', link: '/Velocity-zh' },
-    ],
-    sidebar: [
-      {
-        text: '开始',
-        items: [
-          { text: '首页', link: '/' },
-          { text: '配置说明', link: '/Configuration-zh' },
-        ],
-      },
-      {
-        text: '使用',
-        items: [
-          { text: '命令与菜单', link: '/Commands-zh' },
-          { text: '权限', link: '/Permissions-zh' },
-          { text: '占位符', link: '/Placeholders-zh' },
-        ],
-      },
-      {
-        text: 'Velocity 代理',
-        items: [{ text: 'Velocity 集中配置', link: '/Velocity-zh' }],
-      },
-    ],
     socialLinks: [
       { icon: 'github', link: 'https://github.com/MeowCat-Team/EClean-modern' },
     ],
-    search: {
-      provider: 'local',
-      options: {
-        translations: {
-          button: {
-            buttonText: '搜索文档',
-            buttonAriaLabel: '搜索文档',
-          },
-          modal: {
-            noResultsText: '没有找到相关内容',
-            resetButtonTitle: '清除查询条件',
-            footer: {
-              selectText: '选择',
-              navigateText: '切换',
-              closeText: '关闭',
-            },
-          },
-        },
-      },
-    },
-    outline: {
-      level: [2, 3],
-      label: '本页目录',
-    },
-    docFooter: {
-      prev: '上一页',
-      next: '下一页',
-    },
-    darkModeSwitchLabel: '外观',
-    sidebarMenuLabel: '菜单',
-    returnToTopLabel: '回到顶部',
-    footer: {
-      message: 'EClean Modern 中文文档',
-      copyright: '基于 EClean 开发',
-    },
+    ...localeThemeConfig('zh-cn'),
   },
 })

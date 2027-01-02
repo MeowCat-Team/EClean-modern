@@ -1,0 +1,41 @@
+{
+  "label": "Deutsch",
+  "lang": "de-DE",
+  "description": "EClean Modern Dokumentation auf Deutsch: zeitgesteuerte Bereinigung, Schutzregeln, Bereinigungsvorschau, gemeinsamer Papierkorb, Statistiken und zentrale Velocity-Konfiguration.",
+  "nav": {
+    "home": "Startseite",
+    "configuration": "Konfiguration",
+    "commands": "Befehle und Menüs",
+    "permissions": "Berechtigungen",
+    "placeholders": "Platzhalter",
+    "velocity": "Velocity"
+  },
+  "sidebar": {
+    "start": "Erste Schritte",
+    "usage": "Verwendung",
+    "velocity": "Velocity-Proxy",
+    "home": "Startseite",
+    "configuration": "Konfiguration",
+    "commands": "Befehle und Menüs",
+    "permissions": "Berechtigungen",
+    "placeholders": "Platzhalter",
+    "velocityConfig": "Zentrale Velocity-Konfiguration"
+  },
+  "outline": "Auf dieser Seite",
+  "prev": "Zurück",
+  "next": "Weiter",
+  "darkMode": "Darstellung",
+  "menu": "Menü",
+  "backToTop": "Nach oben",
+  "footerMessage": "EClean Modern Dokumentation auf Deutsch",
+  "footerCopyright": "Auf Basis von EClean entwickelt",
+  "search": {
+    "buttonText": "Dokumentation durchsuchen",
+    "buttonAriaLabel": "Dokumentation durchsuchen",
+    "noResultsText": "Keine passenden Ergebnisse gefunden",
+    "resetButtonTitle": "Suchanfrage zurücksetzen",
+    "selectText": "Auswählen",
+    "navigateText": "Navigieren",
+    "closeText": "Schließen"
+  }
+}

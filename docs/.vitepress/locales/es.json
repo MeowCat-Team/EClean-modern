@@ -1,0 +1,41 @@
+{
+  "label": "Español",
+  "lang": "es-ES",
+  "description": "Documentación en español de EClean Modern: limpieza programada, reglas de protección, vista previa de limpieza, papelera compartida, estadísticas y configuración centralizada de Velocity.",
+  "nav": {
+    "home": "Inicio",
+    "configuration": "Configuración",
+    "commands": "Comandos y menús",
+    "permissions": "Permisos",
+    "placeholders": "Marcadores de posición",
+    "velocity": "Velocity"
+  },
+  "sidebar": {
+    "start": "Primeros pasos",
+    "usage": "Uso",
+    "velocity": "Proxy Velocity",
+    "home": "Inicio",
+    "configuration": "Configuración",
+    "commands": "Comandos y menús",
+    "permissions": "Permisos",
+    "placeholders": "Marcadores de posición",
+    "velocityConfig": "Configuración centralizada de Velocity"
+  },
+  "outline": "En esta página",
+  "prev": "Anterior",
+  "next": "Siguiente",
+  "darkMode": "Apariencia",
+  "menu": "Menú",
+  "backToTop": "Volver arriba",
+  "footerMessage": "Documentación en español de EClean Modern",
+  "footerCopyright": "Desarrollado a partir de EClean",
+  "search": {
+    "buttonText": "Buscar en la documentación",
+    "buttonAriaLabel": "Buscar en la documentación",
+    "noResultsText": "No se encontraron resultados",
+    "resetButtonTitle": "Borrar la consulta",
+    "selectText": "Seleccionar",
+    "navigateText": "Navegar",
+    "closeText": "Cerrar"
+  }
+}

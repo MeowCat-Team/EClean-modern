@@ -1,0 +1,41 @@
+{
+  "label": "Русский",
+  "lang": "ru-RU",
+  "description": "Документация EClean Modern на русском: очистка по расписанию, правила защиты, предпросмотр очистки, общая корзина, статистика и централизованная настройка Velocity.",
+  "nav": {
+    "home": "Главная",
+    "configuration": "Настройка",
+    "commands": "Команды и меню",
+    "permissions": "Права",
+    "placeholders": "Плейсхолдеры",
+    "velocity": "Velocity"
+  },
+  "sidebar": {
+    "start": "Начало работы",
+    "usage": "Использование",
+    "velocity": "Прокси Velocity",
+    "home": "Главная",
+    "configuration": "Настройка",
+    "commands": "Команды и меню",
+    "permissions": "Права",
+    "placeholders": "Плейсхолдеры",
+    "velocityConfig": "Централизованная настройка Velocity"
+  },
+  "outline": "Содержание страницы",
+  "prev": "Предыдущая страница",
+  "next": "Следующая страница",
+  "darkMode": "Оформление",
+  "menu": "Меню",
+  "backToTop": "Наверх",
+  "footerMessage": "Документация EClean Modern на русском",
+  "footerCopyright": "Разработано на основе EClean",
+  "search": {
+    "buttonText": "Поиск по документации",
+    "buttonAriaLabel": "Поиск по документации",
+    "noResultsText": "Ничего не найдено",
+    "resetButtonTitle": "Сбросить запрос",
+    "selectText": "Выбрать",
+    "navigateText": "Перейти",
+    "closeText": "Закрыть"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "label": "Português (Brasil)",
+  "lang": "pt-BR",
+  "description": "Documentação em português do EClean Modern: limpeza agendada, regras de proteção, pré-visualização de limpeza, lixeira compartilhada, estatísticas e configuração centralizada do Velocity.",
+  "nav": {
+    "home": "Início",
+    "configuration": "Configuração",
+    "commands": "Comandos e menus",
+    "permissions": "Permissões",
+    "placeholders": "Placeholders",
+    "velocity": "Velocity"
+  },
+  "sidebar": {
+    "start": "Introdução",
+    "usage": "Uso",
+    "velocity": "Proxy Velocity",
+    "home": "Início",
+    "configuration": "Configuração",
+    "commands": "Comandos e menus",
+    "permissions": "Permissões",
+    "placeholders": "Placeholders",
+    "velocityConfig": "Configuração centralizada do Velocity"
+  },
+  "outline": "Nesta página",
+  "prev": "Página anterior",
+  "next": "Próxima página",
+  "darkMode": "Aparência",
+  "menu": "Menu",
+  "backToTop": "Voltar ao topo",
+  "footerMessage": "Documentação do EClean Modern em português",
+  "footerCopyright": "Desenvolvido com base no EClean",
+  "search": {
+    "buttonText": "Pesquisar na documentação",
+    "buttonAriaLabel": "Pesquisar na documentação",
+    "noResultsText": "Nenhum resultado encontrado",
+    "resetButtonTitle": "Limpar consulta",
+    "selectText": "Selecionar",
+    "navigateText": "Navegar",
+    "closeText": "Fechar"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "label": "繁體中文",
+  "lang": "zh-TW",
+  "description": "EClean Modern 繁體中文文件：定時清理、保護規則、清理預覽、共享垃圾桶、統計與 Velocity 集中設定。",
+  "nav": {
+    "home": "首頁",
+    "configuration": "設定說明",
+    "commands": "指令與選單",
+    "permissions": "權限",
+    "placeholders": "佔位符",
+    "velocity": "Velocity"
+  },
+  "sidebar": {
+    "start": "開始",
+    "usage": "使用",
+    "velocity": "Velocity 代理",
+    "home": "首頁",
+    "configuration": "設定說明",
+    "commands": "指令與選單",
+    "permissions": "權限",
+    "placeholders": "佔位符",
+    "velocityConfig": "Velocity 集中設定"
+  },
+  "outline": "本頁目錄",
+  "prev": "上一頁",
+  "next": "下一頁",
+  "darkMode": "外觀",
+  "menu": "選單",
+  "backToTop": "回到頂部",
+  "footerMessage": "EClean Modern 繁體中文文件",
+  "footerCopyright": "基於 EClean 開發",
+  "search": {
+    "buttonText": "搜尋文件",
+    "buttonAriaLabel": "搜尋文件",
+    "noResultsText": "找不到相關內容",
+    "resetButtonTitle": "清除查詢條件",
+    "selectText": "選擇",
+    "navigateText": "切換",
+    "closeText": "關閉"
+  }
+}
